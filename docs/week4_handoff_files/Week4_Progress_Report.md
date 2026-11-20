@@ -77,10 +77,9 @@ vượt ngân sách trong thời gian ngắn.
 
 ### SCRUM-96 – Container-run
 
-Chưa xác nhận chương trình Container-run
-được tích hợp đầy đủ trên nhánh main.
-
-Cần cập nhật trạng thái từ thành viên phụ trách.
+Đã hiện thực hoàn chỉnh công cụ CLI `container-run` trong user-space,
+tích hợp cấu hình đa tài nguyên (Process, CPU, Memory), quy trình
+an toàn 7 bước (0–6), cờ `-l` và `-i`. Toàn bộ 10 kịch bản S1–S10 đạt PASS.
 
 ### SCRUM-97 – Integration and Regression
 
