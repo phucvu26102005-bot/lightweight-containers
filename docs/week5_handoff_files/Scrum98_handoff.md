@@ -12,6 +12,9 @@ Ngày hoàn tất: 2026-11-25. Phạm vi handoff này chỉ gồm SCRUM98 Task 1
 | 1.4 T15 lifecycle tests | Hoàn tất | `ebf7075` | `lifetest`: 8 nhóm PASS, gồm 100 vòng lặp; không panic do inode cạn. |
 | 1.5 Regression/evidence | Hoàn tất | `dffd5e9` | Log thật tại `docs/test_evidence/T15_container_lifecycle.txt` và `T15_full_transcript.log`; bổ sung cleanup root cho `multi_ctest`. |
 
+Commit tài liệu bổ sung sau khi đối chiếu transcript: `a39677c` —
+`docs: Record SCRUM98 S10 result` (đồng bộ trạng thái S10 thành PASS).
+
 ## 2. Files đã thay đổi
 
 - `docs/container_lifecycle_design.md`
