@@ -1,0 +1,924 @@
+Script started on 2026-11-25 10:04:40+07:00 [COMMAND="make qemu" TERM="dumb" TTY="/dev/console" COLUMNS="80" LINES="24"]
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ setupc1
+FAIL: mkdir /c1
+$ lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ forktest
+fork test
+fork test OK
+$ usertests -q
+usertests starting
+test copyin: OK
+test copyout: OK
+test copyinstr1: OK
+test copyinstr2: OK
+test copyinstr3: OK
+test rwsbrk: OK
+test truncate1: OK
+test truncate2: OK
+test truncate3: OK
+test openiput: OK
+test exitiput: OK
+test iput: OK
+test opentest: OK
+test writetest: OK
+test writebig: OK
+test createtest: OK
+test dirtest: OK
+test exectest: OK
+test pipe1: OK
+test killstatus: OK
+test killzero: OK
+test preempt: kill... wait... OK
+test exitwait: OK
+test reparent: OK
+test twochildren: OK
+test forkfork: OK
+test forkforkfork: OK
+test reparent2: OK
+test mem: OK
+test sharedfd: OK
+test fourfiles: OK
+test createdelete: OK
+test unlinkread: OK
+test linktest: OK
+test concreate: OK
+test linkunlink: OK
+test subdir: OK
+test bigwrite: OK
+test bigfile: OK
+test fourteen: OK
+test rmdot: OK
+test dirfile: OK
+test iref: OK
+test forktest: OK
+test sbrkbasic: OK
+test sbrkmuch: OK
+test kernmem: usertrap(): unexpected scause 0xd pid=6644
+            sepc=0x1b44 stval=0x80000000
+usertrap(): unexpected scause 0xd pid=6645
+            sepc=0x1b44 stval=0x8000c350
+usertrap(): unexpected scause 0xd pid=6646
+            sepc=0x1b44 stval=0x800186a0
+usertrap(): unexpected scause 0xd pid=6647
+            sepc=0x1b44 stval=0x800249f0
+usertrap(): unexpected scause 0xd pid=6648
+            sepc=0x1b44 stval=0x80030d40
+usertrap(): unexpected scause 0xd pid=6649
+            sepc=0x1b44 stval=0x8003d090
+usertrap(): unexpected scause 0xd pid=6650
+            sepc=0x1b44 stval=0x800493e0
+usertrap(): unexpected scause 0xd pid=6651
+            sepc=0x1b44 stval=0x80055730
+usertrap(): unexpected scause 0xd pid=6652
+            sepc=0x1b44 stval=0x80061a80
+usertrap(): unexpected scause 0xd pid=6653
+            sepc=0x1b44 stval=0x8006ddd0
+usertrap(): unexpected scause 0xd pid=6654
+            sepc=0x1b44 stval=0x8007a120
+usertrap(): unexpected scause 0xd pid=6655
+            sepc=0x1b44 stval=0x80086470
+usertrap(): unexpected scause 0xd pid=6656
+            sepc=0x1b44 stval=0x800927c0
+usertrap(): unexpected scause 0xd pid=6657
+            sepc=0x1b44 stval=0x8009eb10
+usertrap(): unexpected scause 0xd pid=6658
+            sepc=0x1b44 stval=0x800aae60
+usertrap(): unexpected scause 0xd pid=6659
+            sepc=0x1b44 stval=0x800b71b0
+usertrap(): unexpected scause 0xd pid=6660
+            sepc=0x1b44 stval=0x800c3500
+usertrap(): unexpected scause 0xd pid=6661
+            sepc=0x1b44 stval=0x800cf850
+usertrap(): unexpected scause 0xd pid=6662
+            sepc=0x1b44 stval=0x800dbba0
+usertrap(): unexpected scause 0xd pid=6663
+            sepc=0x1b44 stval=0x800e7ef0
+usertrap(): unexpected scause 0xd pid=6664
+            sepc=0x1b44 stval=0x800f4240
+usertrap(): unexpected scause 0xd pid=6665
+            sepc=0x1b44 stval=0x80100590
+usertrap(): unexpected scause 0xd pid=6666
+            sepc=0x1b44 stval=0x8010c8e0
+usertrap(): unexpected scause 0xd pid=6667
+            sepc=0x1b44 stval=0x80118c30
+usertrap(): unexpected scause 0xd pid=6668
+            sepc=0x1b44 stval=0x80124f80
+usertrap(): unexpected scause 0xd pid=6669
+            sepc=0x1b44 stval=0x801312d0
+usertrap(): unexpected scause 0xd pid=6670
+            sepc=0x1b44 stval=0x8013d620
+usertrap(): unexpected scause 0xd pid=6671
+            sepc=0x1b44 stval=0x80149970
+usertrap(): unexpected scause 0xd pid=6672
+            sepc=0x1b44 stval=0x80155cc0
+usertrap(): unexpected scause 0xd pid=6673
+            sepc=0x1b44 stval=0x80162010
+usertrap(): unexpected scause 0xd pid=6674
+            sepc=0x1b44 stval=0x8016e360
+usertrap(): unexpected scause 0xd pid=6675
+            sepc=0x1b44 stval=0x8017a6b0
+usertrap(): unexpected scause 0xd pid=6676
+            sepc=0x1b44 stval=0x80186a00
+usertrap(): unexpected scause 0xd pid=6677
+            sepc=0x1b44 stval=0x80192d50
+usertrap(): unexpected scause 0xd pid=6678
+            sepc=0x1b44 stval=0x8019f0a0
+usertrap(): unexpected scause 0xd pid=6679
+            sepc=0x1b44 stval=0x801ab3f0
+usertrap(): unexpected scause 0xd pid=6680
+            sepc=0x1b44 stval=0x801b7740
+usertrap(): unexpected scause 0xd pid=6681
+            sepc=0x1b44 stval=0x801c3a90
+usertrap(): unexpected scause 0xd pid=6682
+            sepc=0x1b44 stval=0x801cfde0
+usertrap(): unexpected scause 0xd pid=6683
+            sepc=0x1b44 stval=0x801dc130
+OK
+test MAXVAplus: usertrap(): unexpected scause 0xf pid=6685
+            sepc=0x1bda stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6686
+            sepc=0x1bda stval=0x8000000000
+usertrap(): unexpected scause 0xf pid=6687
+            sepc=0x1bda stval=0x10000000000
+usertrap(): unexpected scause 0xf pid=6688
+            sepc=0x1bda stval=0x20000000000
+usertrap(): unexpected scause 0xf pid=6689
+            sepc=0x1bda stval=0x40000000000
+usertrap(): unexpected scause 0xf pid=6690
+            sepc=0x1bda stval=0x80000000000
+usertrap(): unexpected scause 0xf pid=6691
+            sepc=0x1bda stval=0x100000000000
+usertrap(): unexpected scause 0xf pid=6692
+            sepc=0x1bda stval=0x200000000000
+usertrap(): unexpected scause 0xf pid=6693
+            sepc=0x1bda stval=0x400000000000
+usertrap(): unexpected scause 0xf pid=6694
+            sepc=0x1bda stval=0x800000000000
+usertrap(): unexpected scause 0xf pid=6695
+            sepc=0x1bda stval=0x1000000000000
+usertrap(): unexpected scause 0xf pid=6696
+            sepc=0x1bda stval=0x2000000000000
+usertrap(): unexpected scause 0xf pid=6697
+            sepc=0x1bda stval=0x4000000000000
+usertrap(): unexpected scause 0xf pid=6698
+            sepc=0x1bda stval=0x8000000000000
+usertrap(): unexpected scause 0xf pid=6699
+            sepc=0x1bda stval=0x10000000000000
+usertrap(): unexpected scause 0xf pid=6700
+            sepc=0x1bda stval=0x20000000000000
+usertrap(): unexpected scause 0xf pid=6701
+            sepc=0x1bda stval=0x40000000000000
+usertrap(): unexpected scause 0xf pid=6702
+            sepc=0x1bda stval=0x80000000000000
+usertrap(): unexpected scause 0xf pid=6703
+            sepc=0x1bda stval=0x100000000000000
+usertrap(): unexpected scause 0xf pid=6704
+            sepc=0x1bda stval=0x200000000000000
+usertrap(): unexpected scause 0xf pid=6705
+            sepc=0x1bda stval=0x400000000000000
+usertrap(): unexpected scause 0xf pid=6706
+            sepc=0x1bda stval=0x800000000000000
+usertrap(): unexpected scause 0xf pid=6707
+            sepc=0x1bda stval=0x1000000000000000
+usertrap(): unexpected scause 0xf pid=6708
+            sepc=0x1bda stval=0x2000000000000000
+usertrap(): unexpected scause 0xf pid=6709
+            sepc=0x1bda stval=0x4000000000000000
+usertrap(): unexpected scause 0xf pid=6710
+            sepc=0x1bda stval=0x8000000000000000
+OK
+test sbrkfail: OK
+test sbrkarg: OK
+test validatetest: OK
+test bsstest: OK
+test bigargtest: OK
+test argptest: OK
+test stacktest: usertrap(): unexpected scause 0xd pid=6730
+            sepc=0x1c2e stval=0x10e80
+OK
+test nowrite: usertrap(): unexpected scause 0xf pid=6732
+            sepc=0x1cd8 stval=0x0
+usertrap(): unexpected scause 0xf pid=6733
+            sepc=0x1cd8 stval=0x80000000
+usertrap(): unexpected scause 0xf pid=6734
+            sepc=0x1cd8 stval=0x3fffffe000
+usertrap(): unexpected scause 0xf pid=6735
+            sepc=0x1cd8 stval=0x3ffffff000
+usertrap(): unexpected scause 0xf pid=6736
+            sepc=0x1cd8 stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6737
+            sepc=0x1cd8 stval=0xffffffffffffffff
+OK
+test pgbug: OK
+test sbrkbugs: usertrap(): unexpected scause 0xc pid=6740
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xc pid=6741
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xd pid=6742
+            sepc=0x574c stval=0x11e98
+OK
+test sbrklast: OK
+test sbrk8000: OK
+test badarg: OK
+test lazy_alloc: OK
+test lazy_unmap: usertrap(): unexpected scause 0xf pid=6748
+            sepc=0x4a3e stval=0x13000
+usertrap(): unexpected scause 0xf pid=6749
+            sepc=0x4a3e stval=0x1013000
+usertrap(): unexpected scause 0xf pid=6750
+            sepc=0x4a3e stval=0x2013000
+usertrap(): unexpected scause 0xf pid=6751
+            sepc=0x4a3e stval=0x3013000
+usertrap(): unexpected scause 0xf pid=6752
+            sepc=0x4a3e stval=0x4013000
+usertrap(): unexpected scause 0xf pid=6753
+            sepc=0x4a3e stval=0x5013000
+usertrap(): unexpected scause 0xf pid=6754
+            sepc=0x4a3e stval=0x6013000
+usertrap(): unexpected scause 0xf pid=6755
+            sepc=0x4a3e stval=0x7013000
+usertrap(): unexpected scause 0xf pid=6756
+            sepc=0x4a3e stval=0x8013000
+usertrap(): unexpected scause 0xf pid=6757
+            sepc=0x4a3e stval=0x9013000
+usertrap(): unexpected scause 0xf pid=6758
+            sepc=0x4a3e stval=0xa013000
+usertrap(): unexpected scause 0xf pid=6759
+            sepc=0x4a3e stval=0xb013000
+usertrap(): unexpected scause 0xf pid=6760
+            sepc=0x4a3e stval=0xc013000
+usertrap(): unexpected scause 0xf pid=6761
+            sepc=0x4a3e stval=0xd013000
+usertrap(): unexpected scause 0xf pid=6762
+            sepc=0x4a3e stval=0xe013000
+usertrap(): unexpected scause 0xf pid=6763
+            sepc=0x4a3e stval=0xf013000
+usertrap(): unexpected scause 0xf pid=6764
+            sepc=0x4a3e stval=0x10013000
+usertrap(): unexpected scause 0xf pid=6765
+            sepc=0x4a3e stval=0x11013000
+usertrap(): unexpected scause 0xf pid=6766
+            sepc=0x4a3e stval=0x12013000
+usertrap(): unexpected scause 0xf pid=6767
+            sepc=0x4a3e stval=0x13013000
+usertrap(): unexpected scause 0xf pid=6768
+            sepc=0x4a3e stval=0x14013000
+usertrap(): unexpected scause 0xf pid=6769
+            sepc=0x4a3e stval=0x15013000
+usertrap(): unexpected scause 0xf pid=6770
+            sepc=0x4a3e stval=0x16013000
+usertrap(): unexpected scause 0xf pid=6771
+            sepc=0x4a3e stval=0x17013000
+usertrap(): unexpected scause 0xf pid=6772
+            sepc=0x4a3e stval=0x18013000
+usertrap(): unexpected scause 0xf pid=6773
+            sepc=0x4a3e stval=0x19013000
+usertrap(): unexpected scause 0xf pid=6774
+            sepc=0x4a3e stval=0x1a013000
+usertrap(): unexpected scause 0xf pid=6775
+            sepc=0x4a3e stval=0x1b013000
+usertrap(): unexpected scause 0xf pid=6776
+            sepc=0x4a3e stval=0x1c013000
+usertrap(): unexpected scause 0xf pid=6777
+            sepc=0x4a3e stval=0x1d013000
+usertrap(): unexpected scause 0xf pid=6778
+            sepc=0x4a3e stval=0x1e013000
+usertrap(): unexpected scause 0xf pid=6779
+            sepc=0x4a3e stval=0x1f013000
+usertrap(): unexpected scause 0xf pid=6780
+            sepc=0x4a3e stval=0x20013000
+usertrap(): unexpected scause 0xf pid=6781
+            sepc=0x4a3e stval=0x21013000
+usertrap(): unexpected scause 0xf pid=6782
+            sepc=0x4a3e stval=0x22013000
+usertrap(): unexpected scause 0xf pid=6783
+            sepc=0x4a3e stval=0x23013000
+usertrap(): unexpected scause 0xf pid=6784
+            sepc=0x4a3e stval=0x24013000
+usertrap(): unexpected scause 0xf pid=6785
+            sepc=0x4a3e stval=0x25013000
+usertrap(): unexpected scause 0xf pid=6786
+            sepc=0x4a3e stval=0x26013000
+usertrap(): unexpected scause 0xf pid=6787
+            sepc=0x4a3e stval=0x27013000
+usertrap(): unexpected scause 0xf pid=6788
+            sepc=0x4a3e stval=0x28013000
+usertrap(): unexpected scause 0xf pid=6789
+            sepc=0x4a3e stval=0x29013000
+usertrap(): unexpected scause 0xf pid=6790
+            sepc=0x4a3e stval=0x2a013000
+usertrap(): unexpected scause 0xf pid=6791
+            sepc=0x4a3e stval=0x2b013000
+usertrap(): unexpected scause 0xf pid=6792
+            sepc=0x4a3e stval=0x2c013000
+usertrap(): unexpected scause 0xf pid=6793
+            sepc=0x4a3e stval=0x2d013000
+usertrap(): unexpected scause 0xf pid=6794
+            sepc=0x4a3e stval=0x2e013000
+usertrap(): unexpected scause 0xf pid=6795
+            sepc=0x4a3e stval=0x2f013000
+usertrap(): unexpected scause 0xf pid=6796
+            sepc=0x4a3e stval=0x30013000
+usertrap(): unexpected scause 0xf pid=6797
+            sepc=0x4a3e stval=0x31013000
+usertrap(): unexpected scause 0xf pid=6798
+            sepc=0x4a3e stval=0x32013000
+usertrap(): unexpected scause 0xf pid=6799
+            sepc=0x4a3e stval=0x33013000
+usertrap(): unexpected scause 0xf pid=6800
+            sepc=0x4a3e stval=0x34013000
+usertrap(): unexpected scause 0xf pid=6801
+            sepc=0x4a3e stval=0x35013000
+usertrap(): unexpected scause 0xf pid=6802
+            sepc=0x4a3e stval=0x36013000
+usertrap(): unexpected scause 0xf pid=6803
+            sepc=0x4a3e stval=0x37013000
+usertrap(): unexpected scause 0xf pid=6804
+            sepc=0x4a3e stval=0x38013000
+usertrap(): unexpected scause 0xf pid=6805
+            sepc=0x4a3e stval=0x39013000
+usertrap(): unexpected scause 0xf pid=6806
+            sepc=0x4a3e stval=0x3a013000
+usertrap(): unexpected scause 0xf pid=6807
+            sepc=0x4a3e stval=0x3b013000
+usertrap(): unexpected scause 0xf pid=6808
+            sepc=0x4a3e stval=0x3c013000
+usertrap(): unexpected scause 0xf pid=6809
+            sepc=0x4a3e stval=0x3d013000
+usertrap(): unexpected scause 0xf pid=6810
+            sepc=0x4a3e stval=0x3e013000
+usertrap(): unexpected scause 0xf pid=6811
+            sepc=0x4a3e stval=0x3f013000
+OK
+test lazy_copy: OK
+test lazy_copyinstr: OK
+test lazy_sbrk: OK
+test partial_write: OK
+test unlinkcwd: OK
+ALL TESTS PASSED
+$ ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 1
+Container 1: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 1: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ ptest_neg
+=== CONTAINER PERMISSION TEST ===
+PASS: host chroot rejects regular file
+PASS: host chroot rejects missing path
+PASS: cont_info rejects negative id
+PASS: cont_info rejects out-of-range id
+PASS: host cont_info works
+PASS: host may enter the current host container
+PASS: same-container enter does not change process count
+PASS: host can create a container
+PASS: new container info is available
+PASS: host cannot enter a container without a root
+PASS: rejected rootless entry does not reserve a process slot
+PASS: host container root cannot be configured
+PASS: host can configure a root before entry
+PASS: host can enter the new container
+PASS: container cannot create a container
+PASS: container cannot enter host
+PASS: container cannot enter another container
+PASS: container cannot chroot
+PASS: container cannot set a root
+PASS: container cannot set CPU quota
+PASS: container cannot set memory quota
+PASS: cont_info remains available inside container
+PASS: cont_info for host remains available inside container
+=== PERMISSION TEST FINISHED: 0 failures ===
+$ roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ QEMU: Terminated
+
+Script done on 2026-11-25 10:08:53+07:00 [COMMAND_EXIT_CODE="0"]
+Script started on 2026-11-25 10:08:56+07:00 [COMMAND="make qemu" TERM="dumb" TTY="/dev/console" COLUMNS="80" LINES="24"]
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Creauserttrap(): unexpected scause 0xf pid=7
+            sepc=0x558 stval=0x1b000
+ed lazy allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTCAOINNETRA_IRNEERA_DY:R EAA DiYd:= 6B  piid=7 pd=i1d=1
+PA
+SSP:A SnSa:m ensapmaecsep leader PaIcDe  1l
+eaderP APSISD:  1c
+orrecPtASS:  pcroirvraetcet  private root marker
+PASS: other crootont maairker
+PASS: noether container private file blocked
+PASS: host file blockedr
+ privateP AfiSlSe:  bplaroecnkt tedr
+aversPaAlS Sb:l hosotc kfeidl
+e bloPcAkeSd
+S: cPrAoSsSs:-r opoatr ent trtraversal blocked
+PaAvSSe:r scawld  brleomcainkesd in
+side rPoAoSt
+S: cross-root traversal blocked
+PASS: cwd remains inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PAPSPSASS: ASS: in:dien prdeelndeaeespeent  bndoetnth  qwuoqroutakloa configuratidosn
+
+oMtPUaLATSIS_:S mA MePmLoEr:yc  chaAr gepordo ctnfig=our1  currenpta cognetsa=a5i Bt nperroi
+c=Po1A SnpSa:g esm=e5
+
+mHOPAory shrink succeeded
+PASS: memory accounting recoveST_PROGRESS: tick=689r
+eSd
+S:PASS: alloca tiomemonry  charged to current container
+PaASS: memorybove memory quota rejected
+PASS: process quota enfo rced
+shPrAiSnkS succeeded
+PA: container reSS: memory accounting recovered
+PASS: allocation above memory quota rejected
+PASS: process quota enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=4 pages=20 B proc=1 pages=5
+HOST_PROGRESS: tick=699
+ached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=709
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=719
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=729
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=739
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=749
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=759
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=769
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=779
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=789
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=799
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=809
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=819
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=829
+MULTI_RESULT: A iterations=146885000
+MULTI_RESULT: B iterations=857120000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ QEMU: Terminated
+
+Script done on 2026-11-25 10:10:43+07:00 [COMMAND_EXIT_CODE="0"]
+Script started on 2026-11-25 10:10:46+07:00 [COMMAND="make qemu" TERM="dumb" TTY="/dev/console" COLUMNS="80" LINES="24"]
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+ireclaim: orphaned inode 54
+ireclaim: orphaned inode 55
+init: starting sh
+$ container-run /c1 /echo hello
+hello
+container-run: container 1 destroyed
+$ container-run /no_such_dir /echo
+container-run: root '/no_such_dir' does not exist
+$ container-run /c1 /no_such_cmd
+container-run: command '/no_such_cmd' not found in root '/c1'
+$ copyfile /bench_proc /c1/bench_proc
+Copy completed
+$ container-run -p 1 /c1 /bench_proc
+=== PROCESS BENCHMARK ===
+Fork attempts: 100
+Successful forks: 0
+Failed forks: 100
+Elapsed ticks: 0
+Process slots before: 4
+Process slots after: 4
+Free memory before: 133210112
+Free memory after: 133210112
+CHECK: process benchmark
+container-run: container 1 destroyed
+$ copyfile /bench_cpu /c1/bench_cpu
+Copy completed
+$ bench_cpu
+=== CPU BENCHMARK ===
+Elapsed ticks: 100
+Iterations: 602401
+Iterations/tick: 6024
+$ container-run -c 5:20 /c1 /bench_cpu
+=== CPU BENCHMARK ===
+Elapsed ticks: 101
+Iterations: 151326
+Iterations/tick: 1498
+container-run: container 1 destroyed
+$ copyfile /bench_mem /c1/bench_mem
+Copy completed
+$ container-run -v -m 8 /c1 /bench_mem
+container-run: container 1 created
+container-run: exec '/bench_mem' failed in container 1
+container-run: container 1 finished (proc_count=0, cpu_used=0, pages_used=0)
+container-run: container 1 destroyed
+$ container-run -c 30:20 /c1 /echo
+container-run: invalid cpu quota:period '30:20'
+$ container-run -p -1 /c1 /echo
+container-run: invalid max_proc '-1'
+$ container-run
+Usage: container-run [-p max_proc] [-c quota:period] [-m max_pages] [-v] <root> <cmd> [args...]
+       container-run [-k] -i <id> [-v] <cmd> [args...]
+       container-run -d <id>
+       container-run -l
+  -k keeps the container; -i requires its PID 1 to still be alive.
+$ copyfile /cat /c1/cat
+Copy completed
+$ cat /outside.txt
+secret
+$ container-run /c1 /cat /outside.txt
+cat: cannot open /outside.txt
+container-run: container 1 destroyed
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ container-run -k /c1 /echo slot1
+slot1
+$ container-run -k /c1 /echo slot2
+slot2
+$ container-run -k /c1 /echo slot3
+slot3
+$ container-run -k /c1 /echo slot4
+slot4
+$ container-run -k /c1 /echo slot5
+slot5
+$ container-run -k /c1 /echo slot6
+slot6
+$ container-run -k /c1 /echo slot7
+slot7
+$ container-run -k /c1 /echo slot8_fail
+container-run: cannot create container: no free slots available or not host
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/0        0/20             0/0
+2   YES     0/0        0/20             0/0
+3   YES     0/0        0/20             0/0
+4   YES     0/0        0/20             0/0
+5   YES     0/0        0/20             0/0
+6   YES     0/0        0/20             0/0
+7   YES     0/0        0/20             0/0
+Free container slots: 0/7
+$ ls
+.              1 1 1600
+..             1 1 1600
+README         2 2 2441
+container-run  2 3 57536
+bench_proc     2 4 37680
+bench_mem      2 5 36856
+bench_cpu      2 6 36280
+copyfile       2 7 37464
+cat            2 8 37312
+echo           2 9 36144
+forktest       2 10 18136
+grep           2 11 40768
+init           2 12 36608
+kill           2 13 36088
+ln             2 14 35896
+ls             2 15 39448
+mkdir          2 16 36128
+rm             2 17 36120
+sh             2 18 59200
+stressfs       2 19 37000
+usertests      2 20 203568
+grind          2 21 52376
+wc             2 22 38216
+zombie         2 23 35488
+logstress      2 24 38064
+forphan        2 25 36936
+dorphan        2 26 36400
+sync           2 27 35552
+hello          2 28 35488
+memquotatest   2 29 50392
+ctest          2 30 43856
+pidns_test     2 31 47952
+chroottest     2 32 36192
+roottest       2 33 53496
+outsideexec    2 34 35440
+setupc1        2 35 39192
+ptest_neg      2 36 43656
+multi_ctest    2 37 54568
+lifetest       2 38 50936
+forkbombtest   2 39 41016
+cpuisotest     2 40 40624
+cpulocktest    2 41 39376
+cpusafetytest  2 42 41616
+cputest        2 43 47232
+test_sysinfo   2 44 35912
+console        3 45 0
+c1             1 46 128
+outside.txt    2 48 7
+stopforking    2 50 0
+x              2 51 1
+bigarg-ok      2 52 0
+junk           2 53 0
+$ container-run -d 1
+container-run: container 1 destroyed
+$ QEMU: Terminated
+
+Script done on 2026-11-25 10:21:56+07:00 [COMMAND_EXIT_CODE="0"]
+Script started on 2026-11-25 10:24:17+07:00 [COMMAND="make qemu" TERM="dumb" TTY="/dev/console" COLUMNS="80" LINES="24"]
+riscv64-unknown-elf-gcc -Wall -Werror -Wno-unknown-attributes -O -fno-omit-frame-pointer -ggdb -gdwarf-2 -ffile-prefix-map=/home/tuan/xv6_lab/xv6-riscv=. -march=rv64gc -std=gnu99 -MD -mcmodel=medany -ffreestanding -fno-common -nostdlib -fno-delete-null-pointer-checks -fno-builtin-strncpy -fno-builtin-strncmp -fno-builtin-strlen -fno-builtin-memset -fno-builtin-memmove -fno-builtin-memcmp -fno-builtin-log -fno-builtin-bzero -fno-builtin-strchr -fno-builtin-exit -fno-builtin-malloc -fno-builtin-putc -fno-builtin-free -fno-builtin-memcpy -Wno-main -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf -I. -fno-stack-protector -fno-pie -no-pie   -c -o user/multi_ctest.o user/multi_ctest.c
+riscv64-unknown-elf-ld -z max-page-size=4096 -T user/user.ld -o user/_multi_ctest user/multi_ctest.o user/ulib.o user/usys.o user/printf.o user/umalloc.o
+riscv64-unknown-elf-objdump -S user/_multi_ctest > user/multi_ctest.asm
+riscv64-unknown-elf-objdump -t user/_multi_ctest | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$/d' > user/multi_ctest.sym
+mkfs/mkfs fs.img README user/_container-run user/_bench_proc user/_bench_mem user/_bench_cpu user/_copyfile user/_cat user/_echo user/_forktest user/_grep user/_init user/_kill user/_ln user/_ls user/_mkdir user/_rm user/_sh user/_stressfs user/_usertests user/_grind user/_wc user/_zombie user/_logstress user/_forphan user/_dorphan user/_sync user/_hello user/_memquotatest user/_ctest user/_pidns_test user/_chroottest user/_roottest user/_outsideexec user/_setupc1 user/_ptest_neg user/_multi_ctest user/_lifetest user/_forkbombtest user/_cpuisotest user/_cpulocktest user/_cpusafetytest user/_cputest user/_test_sysinfo
+nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 3953 total 4000
+balloc: first 1940 blocks have been allocated
+balloc: write bitmap block at sector 46
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTCAOINNETRAI_NREEARD_YR:E ADAY :i d=B1  ipdid=1=
+2P ASpSi:d =n1a
+mPeAsSpSac:e  nlameaedsepr aPcIeD 1
+ leadePrA SS: PcIoDr r1e
+ct privPaAteS rSo:ot m acrkeorr
+rectP ASpSr:iv aotte rohoetr  mcaroknetra
+inePrA SpSr: otheirv atceo fnitlea ibnelro cprkiedv
+atePAS Sfil:e  hosblockedt
+ fileP ASbSl: hosto cfkilee blodc
+ked
+PASSPASS:: pare nparten tt ravtrersaaversal bllo cbkeld
+ockedPAS
+S: cPArSoSs:s -rootc rtorss-roaveot traversal blocked
+PASS: cwd remains inside root
+rsal blocked
+PASS: cwd remains inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASS: release both workloads
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PPASS: independent quota configuration
+PASS: memory charged to current container
+PASS: memory shROGriPnRAkESS : sSuccteick=e3dS2: indepen
+ed
+dPASSe:n mte qumoryot aaccounting recovered
+PASS : allocation acbove memonoryf quotai rgejueractetdi
+on
+PASPASS:S m:e morproy cchesarged to cursr eqnut octontainer
+PASS: memoary shrink succeeded
+PASS: memory accounting recovered
+PASS: allocation above memory quota rejected
+PASS: process quota enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=4 pages=20 B proc=1 pages=5
+HOST_PROGRESS: tick=43
+ enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=53
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=63
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=73
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=83
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=93
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=103
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=113
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=123
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=133
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=143
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=153
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=163
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=173
+MULTI_RESULT: A iterations=154100000
+MULTI_RESULT: B iterations=877820000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ QEMU: Terminated
+
+Script done on 2026-11-25 10:24:54+07:00 [COMMAND_EXIT_CODE="0"]
+Script started on 2026-11-25 10:24:58+07:00 [COMMAND="make qemu" TERM="dumb" TTY="/dev/console" COLUMNS="80" LINES="24"]
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ QEMU: Terminated
+
+Script done on 2026-11-25 10:25:15+07:00 [COMMAND_EXIT_CODE="0"]

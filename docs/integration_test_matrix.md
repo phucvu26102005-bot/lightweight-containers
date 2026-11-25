@@ -37,7 +37,7 @@
 | T12 | An toàn CPU trên nhiều hart | PARTIAL PASS | scrum95_subtick.log; scrum95_lock_test.log |
 | T13 | Ngăn thoát khỏi thư mục gốc | PASS | scrum97_T13_root.log |
 | T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log |
-| T15 | Hủy và tái sử dụng container | BLOCKED | Chưa triển khai |
+| T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log |
 | T16 | Kiểm thử hồi quy xv6 | PASS | scrum97_final_usertests.log |
 
 Các file bằng chứng nằm trong docs/test_evidence/.
@@ -145,9 +145,9 @@ sau commit thay đổi dung lượng filesystem.
 - CPU quota vẫn là soft quota.
 - Có thể vượt ngân sách CPU trên nhiều hart.
 - Tiến trình giữ sleeplock có thể bị throttle.
-- Chưa hỗ trợ hủy và tái sử dụng container.
+- T15 lifecycle destroy/reuse đã triển khai và kiểm thử; xem log SCRUM98.
 - Chưa thực hiện đầy đủ fault injection khi hết RAM.
-- Chưa xác nhận chương trình Container-run đã được tích hợp.
+- `container-run` có tạo, dọn tự động, giữ bằng `-k`, hủy bằng `-d`, và liệt kê slot trống bằng `-l`; S1–S10 được ghi trong bằng chứng SCRUM98.
 
 ## 7. Kết luận
 
@@ -157,5 +157,4 @@ cách ly thư mục gốc, giới hạn RAM và giới hạn CPU
 
 Hệ thống đã đạt phần lớn mục tiêu kỹ thuật tuần 4.
 
-Hai hạng mục T12 và T15 vẫn cần tiếp tục hoàn thiện
-trong giai đoạn phát triển tiếp theo.
+T12 vẫn cần tiếp tục hoàn thiện trong giai đoạn phát triển tiếp theo.

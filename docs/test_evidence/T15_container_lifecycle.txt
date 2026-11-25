@@ -1,0 +1,77 @@
+SCRUM98 / T15 container lifecycle regression evidence
+Date: 2026-11-25 (Asia/Bangkok)
+Code under test: ebf7075 (HEAD during the T15 regression run).
+Relevant commits: c09a8ce, bedef4a, 50dc51f, ebf7075.
+Full serial transcript: docs/test_evidence/T15_full_transcript.log
+Environment: xv6-riscv, QEMU virt, 128 MiB, 3 harts; commands entered individually at the xv6 shell.
+
+Build evidence
+--------------
+Commands: make clean; make; make qemu
+Result: make clean and make both returned exit code 0 after kernel implementation;
+the later make qemu rebuilt the user programs, filesystem image, and launched QEMU.
+The compiler/linker emitted the repository's existing RWX LOAD-segment warning.
+
+Regression results
+------------------
+Command                         Result     Transcript output
+lifetest                        PASS       8 PASS lines; Lifecycle tests: 0 failure(s)
+forktest                        PASS       fork test OK
+usertests -q                    PASS       ALL TESTS PASSED
+ctest                           PASS       Container Test Finished: 0 failures
+ptest_neg                       PASS       PERMISSION TEST FINISHED: 0 failures
+roottest                        PASS       ROOT TEST FINISHED: 0 failures
+memquotatest                    PASS       MEMORY QUOTA TEST: 0 failures
+pidns_test                      PASS       T03 result: 0 failure(s)
+multi_ctest                     PASS       T14 MULTI-CONTAINER TEST: 0 failures
+
+T15 cases from lifetest
+-----------------------
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+
+S1-S10 container-run results
+-----------------------------
+S1: `container-run /c1 /echo hello` printed `hello` and destroyed container 1.
+S2: `container-run /no_such_dir /echo` rejected the root before allocating a slot.
+S3: `container-run /c1 /no_such_cmd` rejected the missing command before allocation.
+S4: copied `/bench_proc`; `container-run -p 1 /c1 /bench_proc` reported 0 successful
+    forks, 100 failed forks, then destroyed the container.
+S5: host `bench_cpu` measured 6024 iterations/tick; `container-run -c 5:20`
+    measured 1498 iterations/tick and destroyed the container.
+S6: copied `/bench_mem`; `container-run -v -m 8 /c1 /bench_mem` rejected exec,
+    reported proc_count=0/pages_used=0, and destroyed the container.
+S7: invalid CPU quota, negative process quota, and missing arguments were rejected.
+S8: host `cat /outside.txt` printed `secret`; container `cat` could not open it.
+S9: `container-run -l` reported `Free container slots: 7/7`.
+S10: seven separate `container-run -k /c1 /echo slotN` commands filled slots 1..7;
+     the eighth command was rejected with `cannot create container`; `-l` reported
+     `Free container slots: 0/7`; `ls` still worked; `container-run -d 1` succeeded.
+
+The complete command-by-command output is in `T15_full_transcript.log`, including
+the individual setup/copy commands and all S10 slot-fill commands.
+
+Notes / anomalies
+-----------------
+The first captured `setupc1` invocation reported `FAIL: mkdir /c1` because `/c1`
+already existed from the earlier setup run. After rebuilding a clean filesystem,
+`setupc1` printed `PASS: /c1 root fixture ready`. The S1, S4, S5, S6, and S8 runs
+also used the fixture successfully. The first setup message is not counted as a
+lifecycle test.
+
+The first reboot following `multi_ctest` printed `ireclaim: orphaned inode 54`
+and `ireclaim: orphaned inode 55`. Inspection showed that `multi_ctest` unlinked
+its two root directories but did not release the containers' root references.
+The test now calls `cont_destroy()` on both empty containers before unlinking the
+fixtures. The rerun passed with both root-reference checks, and the following
+reboot showed no orphan-inode messages.
+
+DEFECT-01 (console input interrupting QEMU) was not observed during these
+individual shell commands. No root cause inference is made.

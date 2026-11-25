@@ -380,6 +380,11 @@ main(void)
   check(!blocked("/outside14"),
         "host filesystem remains accessible");
 
+  check(cont_destroy(a) == 0,
+        "container A root reference released");
+  check(cont_destroy(b) == 0,
+        "container B root reference released");
+
   unlink("/t14a/marker");
   unlink("/t14b/marker");
   unlink("/t14a/A.txt");
