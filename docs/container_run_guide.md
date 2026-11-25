@@ -48,6 +48,10 @@
    ```text
    container-run -l
    ```
+4. **Hủy một container rỗng:**
+   ```text
+   container-run -d <id>
+   ```
 
 ### 3.2. Bảng tùy chọn chi tiết
 
@@ -57,8 +61,10 @@
 | `-c <quota>:<period>` | Cặp số nguyên | Không giới hạn | Giới hạn thời gian CPU (ticks) trên chu kỳ. Ràng buộc: $0 \le quota \le period$, $period > 0$. $quota = 0$ nghĩa là **không giới hạn CPU**. |
 | `-m <max_pages>` | Số nguyên | 0 (vô hạn) | Giới hạn số trang RAM vật lý tối đa (mỗi trang 4096 bytes). |
 | `-v` | Cờ bật | Tắt | Chế độ Verbose: in thông báo khi tạo container và thống kê tài nguyên sau khi tiến trình kết thúc. |
-| `-i <id>` | Số nguyên (1..7) | Không | Thực thi tiếp trong container `<id>` đang active. Cấm dùng chung với `-p`, `-c`, `-m`, hoặc `<root>`. |
-| `-l` | Cờ độc lập | Không | In bảng trạng thái 8 slot container qua `cont_info` rồi thoát ngay. |
+| `-i <id>` | Số nguyên (1..7) | Không | Thực thi tiếp trong container `<id>` đang active. Chỉ dùng được khi PID 1 của container còn sống. Mặc định container được tự hủy sau khi command kết thúc; thêm `-k` để giữ lại. |
+| `-k` | Cờ | Tự dọn | Giữ container sau khi command kết thúc. Dùng cho tương tác `-i` và kiểm tra cạn slot S10. |
+| `-d <id>` | Số nguyên (1..7) | Không | Hủy container có sẵn. Chỉ thành công khi container không còn tiến trình và `pages_used` bằng 0. |
+| `-l` | Cờ độc lập | Không | In trạng thái 8 slot và tổng số slot trống (trong 7 slot khả dụng). |
 | `<root>` | Đường dẫn | Bắt buộc | Thư mục trên host filesystem làm root cho container (ví dụ `/c1`). |
 | `<cmd>` | Đường dẫn | Bắt buộc | Chương trình thực thi tính từ root container (ví dụ `/echo`, `/ls`). |
 | `[args...]` | Danh sách chuỗi | Rỗng | Các đối số truyền nguyên bản cho chương trình con. |
@@ -77,7 +83,9 @@
 6. **Bước 5 (Khởi tạo tiến trình qua `fork`):**
    - **Tiến trình con:** Gọi `cont_enter(cid)`. Nếu lỗi $\rightarrow$ thoát mã 1. Nếu thành công $\rightarrow$ `exec(cmd, args)`. Nếu `exec` lỗi $\rightarrow$ thoát mã 127.
    - **Tiến trình cha (Host):** Tuyệt đối **không gọi `cont_enter`** để giữ nguyên quyền host.
-7. **Bước 6 (Thu hồi & Báo cáo):** Cha gọi `wait(&status)`. In thống kê tài nguyên nếu có `-v` và trả về mã trạng thái tương ứng.
+7. **Bước 6 (Thu hồi & Báo cáo):** Cha gọi `wait(&status)`, sau đó chờ tối đa khoảng 10 tick để các thành viên còn lại thoát. Nếu container rỗng, tự gọi `cont_destroy()`. Hết thời gian chờ thì in cảnh báo và giữ container lại. `-k` bỏ qua tự hủy. In thống kê nếu có `-v` và trả mã trạng thái command.
+
+Với `-i`, PID 1 phải còn sống vì kernel đóng namespace khi PID 1 thoát; container đó không thể nhận thêm tiến trình sau thời điểm này.
 
 ---
 
@@ -100,11 +108,23 @@ container-run: command '/no_such_cmd' not found in root '/c1'
 $ container-run -l
 ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
 0   YES     3/0        0/20             14/0
-1   YES     0/0        0/20             0/0
+1   NO      -          -                 -
+Free container slots: 7/7
 ```
-*(Slot container không bị tạo lãng phí).*
+*(Các lỗi pre-flight không tạo container; container chạy xong được tự dọn nếu rỗng).*
 
-### 5.3. Giới hạn số lượng tiến trình (Process Quota)
+### 5.3. Giữ, chạy lại và hủy container
+```text
+$ container-run -k /c1 /echo kept
+kept
+$ container-run -d 1
+container-run: container 1 destroyed
+```
+Để chạy thêm command bằng `-i`, PID 1 của container phải vẫn sống. Nếu lệnh chạy
+trước đó đã kết thúc PID 1, `-i` sẽ bị kernel từ chối. Dùng `-k` với `-i` để
+giữ container sau khi command mới kết thúc.
+
+### 5.4. Giới hạn số lượng tiến trình (Process Quota)
 ```text
 $ container-run -p 1 /c1 /bench_proc
 === PROCESS BENCHMARK ===
@@ -116,7 +136,7 @@ CHECK: process benchmark
 ```
 *(Tiến trình chính chiếm quota `max_proc = 1`, toàn bộ 100 lần `fork` bên trong container bị chặn đứng).*
 
-### 5.4. Giới hạn tỷ lệ CPU (CPU Quota Rate Limiting)
+### 5.5. Giới hạn tỷ lệ CPU (CPU Quota Rate Limiting)
 ```text
 $ bench_cpu
 === CPU BENCHMARK ===
@@ -132,16 +152,17 @@ Iterations/tick: 1555
 ```
 *(Tỷ lệ $1555 / 6019 \approx 25.8\%$, bám sát cấu hình CPU quota 5/20 = 25%).*
 
-### 5.5. Giới hạn bộ nhớ vật lý (Memory Quota Enforcement)
+### 5.6. Giới hạn bộ nhớ vật lý (Memory Quota Enforcement)
 ```text
 $ container-run -v -m 8 /c1 /bench_mem
 container-run: container 4 created
 container-run: exec '/bench_mem' failed in container 4
 container-run: container 4 finished (proc_count=0, cpu_used=0, pages_used=0)
+container-run: container 4 destroyed
 ```
 *(Binary `bench_mem` có dung lượng ~36 KB, đòi hỏi hơn 9 trang bộ nhớ nên bị kernel chặn ngay tại `exec` khi đặt `max_pages = 8`).*
 
-### 5.6. Cô lập hệ thống tệp (Filesystem Isolation)
+### 5.7. Cô lập hệ thống tệp (Filesystem Isolation)
 ```text
 $ cat /outside.txt
 secret

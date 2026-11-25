@@ -8,8 +8,10 @@ static void
 usage(void)
 {
   fprintf(2, "Usage: container-run [-p max_proc] [-c quota:period] [-m max_pages] [-v] <root> <cmd> [args...]\n");
-  fprintf(2, "       container-run -i <id> [-v] <cmd> [args...]\n");
+  fprintf(2, "       container-run [-k] -i <id> [-v] <cmd> [args...]\n");
+  fprintf(2, "       container-run -d <id>\n");
   fprintf(2, "       container-run -l\n");
+  fprintf(2, "  -k keeps the container; -i requires its PID 1 to still be alive.\n");
 }
 
 // Parse non-negative integer. Returns -1 on invalid character or overflow.
@@ -69,21 +71,59 @@ parse_cpu_arg(const char *arg, int *quota, int *period)
 static void
 list_containers(void)
 {
+  int free_slots = 0;
+
   printf("ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX\n");
   for (int i = 0; i < 8; i++) {
     struct container_info info;
-    if (cont_info(i, &info) == 0) {
-      if (info.active) {
-        printf("%d   YES     %d/%d        %d/%d             %d/%d\n",
-               info.id,
-               info.proc_count, info.max_proc,
-               (int)info.cpu_quota_ticks, (int)info.cpu_period_ticks,
-               info.pages_used, info.max_pages);
-      } else {
-        printf("%d   NO      -          -                 -\n", info.id);
-      }
+    if (cont_info(i, &info) == 0 && info.active) {
+      printf("%d   YES     %d/%d        %d/%d             %d/%d\n",
+             info.id,
+             info.proc_count, info.max_proc,
+             (int)info.cpu_quota_ticks, (int)info.cpu_period_ticks,
+             info.pages_used, info.max_pages);
+    } else {
+      printf("%d   NO      -          -                 -\n", i);
+      if (i > 0)
+        free_slots++;
     }
   }
+  printf("Free container slots: %d/7\n", free_slots);
+}
+
+// After the command has been reaped, wait briefly for other container members
+// to exit, then destroy only a fully empty container.
+static void
+cleanup_container(int id)
+{
+  struct container_info info;
+  int start = uptime();
+
+  while (uptime() - start < 10) {
+    if (cont_info(id, &info) < 0) {
+      fprintf(2, "container-run: cannot inspect container %d; keeping it\n", id);
+      return;
+    }
+    if (info.proc_count == 0)
+      break;
+    pause(1);
+  }
+
+  if (cont_info(id, &info) < 0) {
+    fprintf(2, "container-run: cannot inspect container %d; keeping it\n", id);
+    return;
+  }
+  if (info.proc_count != 0) {
+    fprintf(2, "container-run: cleanup timed out for container %d (proc_count=%d); keeping it\n",
+            id, info.proc_count);
+    return;
+  }
+  if (cont_destroy(id) < 0) {
+    fprintf(2, "container-run: container %d is empty but destroy failed (pages_used=%d); keeping it\n",
+            id, info.pages_used);
+    return;
+  }
+  printf("container-run: container %d destroyed\n", id);
 }
 
 // Construct host path: <root> + "/" + <cmd> with slash normalization.
@@ -134,6 +174,8 @@ main(int argc, char *argv[])
   int verbose = 0;
   int reuse_id = 0;
   int do_list = 0;
+  int destroy_id = 0;
+  int keep_container = 0;
 
   // Step 0: Parse arguments
   int i = 1;
@@ -179,6 +221,9 @@ main(int argc, char *argv[])
       }
       has_mem = 1;
       i += 2;
+    } else if (strcmp(argv[i], "-k") == 0) {
+      keep_container = 1;
+      i++;
     } else if (strcmp(argv[i], "-i") == 0) {
       if (i + 1 >= argc) {
         usage();
@@ -186,6 +231,17 @@ main(int argc, char *argv[])
       }
       reuse_id = parse_nonneg_int(argv[i + 1]);
       if (reuse_id <= 0 || reuse_id >= 8) {
+        fprintf(2, "container-run: invalid container id '%s' (must be 1..7)\n", argv[i + 1]);
+        exit(1);
+      }
+      i += 2;
+    } else if (strcmp(argv[i], "-d") == 0) {
+      if (i + 1 >= argc) {
+        usage();
+        exit(1);
+      }
+      destroy_id = parse_nonneg_int(argv[i + 1]);
+      if (destroy_id <= 0 || destroy_id >= 8) {
         fprintf(2, "container-run: invalid container id '%s' (must be 1..7)\n", argv[i + 1]);
         exit(1);
       }
@@ -199,7 +255,31 @@ main(int argc, char *argv[])
 
   // Handle -l
   if (do_list) {
+    if (i != argc) {
+      usage();
+      exit(1);
+    }
     list_containers();
+    exit(0);
+  }
+
+  if (destroy_id > 0) {
+    struct container_info info;
+    if (i != argc || reuse_id > 0 || keep_container || max_proc > 0 ||
+        has_cpu || has_mem || verbose) {
+      usage();
+      exit(1);
+    }
+    if (cont_info(destroy_id, &info) < 0) {
+      fprintf(2, "container-run: cannot destroy container %d: not active\n", destroy_id);
+      exit(1);
+    }
+    if (cont_destroy(destroy_id) < 0) {
+      fprintf(2, "container-run: cannot destroy container %d: it must be empty with no pages in use\n",
+              destroy_id);
+      exit(1);
+    }
+    printf("container-run: container %d destroyed\n", destroy_id);
     exit(0);
   }
 
@@ -300,6 +380,7 @@ main(int argc, char *argv[])
     if (has_mem) {
       if (cont_set_mem(cid, max_pages) < 0) {
         fprintf(2, "container-run: cont_set_mem failed for container %d\n", cid);
+        cont_destroy(cid);
         exit(1);
       }
     }
@@ -307,6 +388,7 @@ main(int argc, char *argv[])
     if (has_cpu) {
       if (cont_set_cpu(cid, cpu_quota, cpu_period) < 0) {
         fprintf(2, "container-run: cont_set_cpu failed for container %d\n", cid);
+        cont_destroy(cid);
         exit(1);
       }
     }
@@ -314,6 +396,7 @@ main(int argc, char *argv[])
     // Step 4: Set root
     if (cont_setroot(cid, root) < 0) {
       fprintf(2, "container-run: cont_setroot failed for container %d with root '%s'\n", cid, root);
+      cont_destroy(cid);
       exit(1);
     }
   }
@@ -322,6 +405,8 @@ main(int argc, char *argv[])
   int pid = fork();
   if (pid < 0) {
     fprintf(2, "container-run: fork failed\n");
+    if (!keep_container)
+      cleanup_container(cid);
     exit(1);
   }
 
@@ -352,6 +437,9 @@ main(int argc, char *argv[])
              cid, info.proc_count, (int)info.cpu_used_ticks, info.pages_used);
     }
   }
+
+  if (!keep_container)
+    cleanup_container(cid);
 
   if (status == -1) {
     fprintf(2, "container-run: process in container %d terminated abnormally or killed\n", cid);
