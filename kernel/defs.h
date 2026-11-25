@@ -111,6 +111,7 @@ int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
 int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
 void            procdump(void);
 int             kcontainer_create(int);
+int             kcontainer_destroy(int);
 int             kcontainer_enter(int);
 int             kcontainer_info(int, struct container_info *);
 int             kcontainer_setroot(int, struct inode *);

@@ -133,6 +133,15 @@ sys_cont_create(void)
 }
 
 uint64
+sys_cont_destroy(void)
+{
+  int id;
+
+  argint(0, &id);
+  return kcontainer_destroy(id);
+}
+
+uint64
 sys_cont_enter(void)
 {
   int id;

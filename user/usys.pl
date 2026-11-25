@@ -45,6 +45,7 @@ entry("uptime");
 entry("sync");
 entry("hello");
 entry("cont_create");
+entry("cont_destroy");
 entry("cont_enter");
 entry("cont_info");
 entry("chroot");

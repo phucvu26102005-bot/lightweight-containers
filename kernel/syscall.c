@@ -111,6 +111,7 @@ extern uint64 sys_chroot(void);
 extern uint64 sys_cont_setroot(void);
 extern uint64 sys_cont_set_cpu(void);
 extern uint64 sys_cont_set_mem(void);
+extern uint64 sys_cont_destroy(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -146,8 +147,9 @@ static uint64 (*syscalls[])(void) = {
   [SYS_cont_setroot] = sys_cont_setroot,
   [SYS_cont_set_cpu] = sys_cont_set_cpu,
   [SYS_cont_set_mem] = sys_cont_set_mem,
+  [SYS_cont_destroy] = sys_cont_destroy,
   // clang-format on
-  [SYS_sysinfo] sys_sysinfo,
+  [SYS_sysinfo] = sys_sysinfo,
 };
 
 void

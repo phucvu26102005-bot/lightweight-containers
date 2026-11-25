@@ -40,6 +40,7 @@ int uptime(void);
 int sync(void);
 int hello(void);
 int cont_create(int max_proc);
+int cont_destroy(int id);
 int cont_enter(int id);
 int cont_info(int id, struct container_info *info);
 int cont_setroot(int, const char *);

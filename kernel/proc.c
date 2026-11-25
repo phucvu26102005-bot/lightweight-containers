@@ -1057,6 +1057,47 @@ kcontainer_create(int max_proc)
   return -1;
 }
 
+// Destroy an empty non-host container and release its configured root.
+// Return 0 on success and -1 if the container cannot be destroyed.
+int
+kcontainer_destroy(int id)
+{
+  struct container *c;
+  struct inode *root;
+
+  if (!container_is_host() || id <= 0 || id >= NCONTAINER)
+    return -1;
+
+  c = &containers[id];
+  acquire(&c->lock);
+  if (!c->active || c->proc_count != 0 || c->pages_used != 0) {
+    release(&c->lock);
+    return -1;
+  }
+
+  root = c->root;
+  c->root = 0;
+  c->active = 0;
+  c->max_proc = 0;
+  c->max_pages = 0;
+  c->cpu_period_ticks = CPU_DEFAULT_PERIOD;
+  c->cpu_quota_ticks = 0;
+  c->cpu_used_ticks = 0;
+  c->cpu_used_runtime = 0;
+  c->cpu_period_start = r_time();
+  c->pages_used = 0;
+  c->next_virtual_pid = 0;
+  release(&c->lock);
+
+  if (root != 0) {
+    begin_op();
+    iput(root);
+    end_op();
+  }
+
+  return 0;
+}
+
 // Configure the soft CPU quota for an active non-host container.
 int
 kcontainer_set_cpu(int id, int quota, int period)

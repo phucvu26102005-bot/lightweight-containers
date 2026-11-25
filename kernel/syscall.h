@@ -30,3 +30,4 @@
 #define SYS_cont_setroot 29
 #define SYS_cont_set_cpu 30
 #define SYS_cont_set_mem 31
+#define SYS_cont_destroy 32
