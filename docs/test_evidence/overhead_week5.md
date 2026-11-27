@@ -37,4 +37,63 @@
 
 ## Kết quả đo (5.2–5.3)
 
-Sẽ được điền sau khi hoàn tất các lượt xen kẽ. Không có lượt nào được loại khỏi thống kê; mọi lượt lỗi và lượt bù (nếu có) sẽ được liệt kê riêng kèm lý do.
+### Phiên bản đo và lịch chạy
+
+- Kernel tuần 3: `0718ae5f611454de4d4ace36239ddfad8b293dc0` (`FSSIZE=2000`).
+- Kernel HEAD được đo: `52bcb99a5a1c34789dcb65ef6f6dd28eab390923` (`FSSIZE=4000`), HEAD của `main` trong toàn bộ lượt đo. Commit này chỉ thêm phương pháp SCRUM-102; kernel và benchmark code của nó trùng với HEAD code trước đó `d7c22b633bfb9e55cd03c6a93a2f9355752fcfba`.
+- Mười lượt hợp lệ chạy xen kẽ ngày 2026-11-27, giờ ICT (UTC+07), theo thứ tự week3-1, HEAD-1, week3-2, HEAD-2, …, week3-5, HEAD-5. Thời gian dưới đây là thời điểm hoàn tất log (filesystem mtime). Mỗi QEMU command dùng `make qemu` trong worktree tương ứng; lệnh QEMU đầy đủ nằm đầu raw log.
+
+| Lượt | Kernel | Thời điểm log (ICT) | Raw log |
+|---|---|---|---|
+| 1 | week3 | 21:56:44 | [overhead_week3_run1.txt](overhead_week3_run1.txt) |
+| 1 | HEAD | 21:57:28 | [overhead_head_run1.txt](overhead_head_run1.txt) |
+| 2 | week3 | 21:57:48 | [overhead_week3_run2.txt](overhead_week3_run2.txt) |
+| 2 | HEAD | 21:58:08 | [overhead_head_run2.txt](overhead_head_run2.txt) |
+| 3 | week3 | 21:58:28 | [overhead_week3_run3.txt](overhead_week3_run3.txt) |
+| 3 | HEAD | 21:58:48 | [overhead_head_run3.txt](overhead_head_run3.txt) |
+| 4 | week3 | 21:59:08 | [overhead_week3_run4.txt](overhead_week3_run4.txt) |
+| 4 | HEAD | 21:59:28 | [overhead_head_run4.txt](overhead_head_run4.txt) |
+| 5 | week3 | 21:59:48 | [overhead_week3_run5.txt](overhead_week3_run5.txt) |
+| 5 | HEAD | 22:00:08 | [overhead_head_run5.txt](overhead_head_run5.txt) |
+
+An early attempt, [overhead_week3_run1_interrupted.txt](overhead_week3_run1_interrupted.txt), is retained but excluded: the next shell inputs were sent before `bench_cpu` finished; the transcript shows the command text received while the benchmark was still running and QEMU was then closed. It is an input-timing error in the measurement harness, not evidence of a kernel panic. It was replaced by the complete week3 run 1 above. No other runs were excluded; all 10 successful logs contain all three benchmark outputs, and every `bench_proc` reports PASS.
+
+### Bảng so sánh
+
+Mean and sample standard deviation use `n=5`, `ddof=1`. CPU throughput uses the exact `Iterations:` count; every CPU run also reports `Elapsed ticks: 100`.
+
+| Benchmark metric | Kernel | n | Từng lượt | Mean ± sample SD | HEAD − week3 | Tương đối |
+|---|---|---:|---|---:|---:|---:|
+| `bench_cpu` iterations / 100 ticks | week3 | 5 | 628611, 608678, 605570, 613673, 621797 | 615665.8 ± 9485.46 |  |  |
+|  | HEAD | 5 | 611761, 625968, 628382, 626486, 627628 | 624045 ± 6931.82 | +8379.2 iterations | +1.3610% |
+| `bench_mem` bytes used | week3 | 5 | 131072, 131072, 131072, 131072, 131072 | 131072 ± 0 |  |  |
+|  | HEAD | 5 | 131072, 131072, 131072, 131072, 131072 | 131072 ± 0 | 0 bytes | 0% |
+| `bench_mem` bytes recovered | week3 | 5 | 131072, 131072, 131072, 131072, 131072 | 131072 ± 0 |  |  |
+|  | HEAD | 5 | 131072, 131072, 131072, 131072, 131072 | 131072 ± 0 | 0 bytes | 0% |
+| `bench_mem` free RAM before allocation | week3 | 5 | 133255168 × 5 | 133255168 ± 0 |  |  |
+|  | HEAD | 5 | 133251072 × 5 | 133251072 ± 0 | −4096 bytes | −0.003074% |
+| `bench_proc` elapsed timer ticks | week3 | 5 | 1, 0, 1, 0, 1 | 0.6 ± 0.54772 |  |  |
+|  | HEAD | 5 | 1, 1, 1, 0, 1 | 0.8 ± 0.44721 | +0.2 ticks | +33.3333% |
+| `bench_proc` successful forks / 100 | week3 | 5 | 100, 100, 100, 100, 100 | 100 ± 0 |  |  |
+|  | HEAD | 5 | 100, 100, 100, 100, 100 | 100 ± 0 | 0 forks | 0% |
+
+Across all process runs, process slots were 3 before and 3 after, and free RAM before and after `bench_proc` was equal within each run. All five runs on both kernels report zero failed forks. Percentage is N/A for zero-valued or invariant baseline metrics.
+
+### So sánh với lần rerun tuần 3
+
+`benchmark_rerun_week3.md` ghi `bench_cpu` mean 602074 iterations / 100 ticks and population SD 13742.01 (`ddof=0`). Recomputing its five raw values with the sample formula gives SD 15364.04. The week3 kernel measured here averages 615665.8, or +13591.8 (+2.2575%) against that earlier mean. That difference is smaller than the earlier run's population SD and the current week3 sample SD (9485.46); the two reruns are consistent within the observed run-to-run variation.
+
+The previous report's `bench_mem` used/recovered values are also 131072 bytes, matching every current run. Its process elapsed ticks were 0, 0, 2, 1, 0 (mean 0.6), matching the current week3 mean of 0.6 ticks. These elapsed values are quantized in whole timer ticks and should not be interpreted as sub-tick timing.
+
+### Phân tích và độ chắc chắn
+
+- CPU throughput is +1.3610% on HEAD, but this is smaller than both groups' sample SD and the samples overlap substantially. Conclusion: **không phân biệt được với nhiễu đo**. Runtime accounting with `r_time()` around context switches is a possible contributor to cost, but this experiment does not demonstrate an increase or isolate its cost.
+- Memory bytes used and recovered match exactly. This confirms the same 32-page workload and recovery invariant; it does not measure allocation latency because `bench_mem` prints no elapsed time. The 4096-byte lower free-RAM baseline on HEAD is stable across these boots, but the experiment cannot attribute it to PID/runtime/page-accounting data structures versus other kernel image changes. `FSSIZE` differs too, though it is disk capacity rather than RAM.
+- Process elapsed ticks rise from 0.6 to 0.8 on average, but the difference is 0.2 whole ticks while the sample SDs are 0.45–0.55 ticks and both groups include 0 and 1. Conclusion: **không phân biệt được với nhiễu đo**. The 100 fork/wait operations succeed in every run, with no process-slot or RAM leak.
+- `bench_cpu` and `bench_proc` run in the host container and therefore do not exercise virtual PID lookup/translation. The test set supplies no direct estimate of PID translation overhead. `bench_mem` lacks timing, so direct page-accounting latency is also unmeasured. No mechanism-specific causal claim is supported.
+
+### Giới hạn và tuần 6
+
+The measurement is timer/coarse-output based, on one host and QEMU 10.2.1, with only five samples per kernel. Host load and governor can vary; the captured environment snapshot was `powersave`, 8 logical CPUs, load average 0.21/0.37/0.36. `FSSIZE` is 2000 versus 4000 blocks. These results are a baseline, not hardware performance data.
+
+Directly isolating page-accounting time and virtual PID translation requires a benchmark that times these paths (including a container workload) and changes to the benchmark design. That work is **chuyển sang tuần sau**; this task does not claim mechanism-level overhead was measured.
