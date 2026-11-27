@@ -1,0 +1,32 @@
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ bench_cpu
+=== CPU BENCHMARK ===
+Elapsed ticks: 100
+Iterations: 628611
+Iterations/tick: 6286
+$ bench_mem
+=== MEMORY BENCHMARK ===
+Free memory before: 133255168 bytes
+Free memory after: 133124096 bytes
+Free memory released: 133255168 bytes
+Memory used: 131072 bytes
+Memory recovered: 131072 bytes
+$ bench_proc
+=== PROCESS BENCHMARK ===
+Fork attempts: 100
+Successful forks: 100
+Failed forks: 0
+Elapsed ticks: 1
+Process slots before: 3
+Process slots after: 3
+Free memory before: 133255168
+Free memory after: 133255168
+PASS: process benchmark
+$ QEMU: Terminated
+
