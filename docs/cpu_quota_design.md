@@ -1,5 +1,7 @@
 # SCRUM-64.3 - CPU Quota Design
 
+> Các mục 1–10 là bản thiết kế ban đầu và ghi lại trạng thái tại thời điểm soạn. Phần triển khai hiện hành được mô tả ở các mục 11–12 và đối chiếu với `kernel/proc.c`; mục 10 không còn là trạng thái hiện tại.
+
 ## 1. Muc tieu
 
 Chot thiet ke co che gioi han CPU theo container trong xv6-riscv.

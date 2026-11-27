@@ -62,8 +62,8 @@ Trong tuần 4, nhóm đã hoàn thành toàn bộ các khối chức năng cô 
 - **Kế toán trang nhớ theo Container (`kernel/proc.h`, `kernel/vm.c`):**
   - Mở rộng `struct container` với 2 trường: `max_pages` (ngưỡng tối đa, 0 = không giới hạn) và `pages_used` (số trang RAM vật lý 4 KB đang chiếm dụng). Bảo vệ bằng spinlock `c->lock`.
 - **Các hàm điều phối trang nhớ:**
-  - `kcontainer_reserve_pages(c, n)`: Kiểm tra an toàn chống tràn số nguyên (`pages_used + n < pages_used`). Nếu `max_pages > 0` và `pages_used + n > max_pages`, từ chối cấp phát (trả về `-1`). Nếu hợp lệ, tăng `pages_used` và trả về 0.
-  - `kcontainer_release_pages(c, n)`: Giảm `pages_used` an toàn (không để số âm) khi trang được giải phóng.
+  - `container_reserve_pages(c, n)`: Kiểm tra `c`, `n`, trạng thái active, tràn số nguyên có dấu và giới hạn `max_pages` dưới `c->lock`; trả về `-1` nếu không hợp lệ, nếu hợp lệ thì tăng `pages_used`.
+  - `container_release_pages(c, n)`: Giảm `pages_used` dưới `c->lock`; tham số sai hoặc giải phóng vượt bộ đếm gây panic để báo lỗi kernel.
 - **Tích hợp toàn diện vào vòng đời bộ nhớ:**
   - *Cấp phát tĩnh (Eager Allocation):* Kiểm tra trong `growproc()` khi mở rộng heap bằng `sbrk()`.
   - *Cấp phát lười (Lazy Allocation):* Tích hợp vào `vmfault()`. Nếu container hết quota khi xảy ra page fault, trap handler sẽ từ chối cấp trang và đánh dấu process bị tiêu diệt (`killed = 1`).

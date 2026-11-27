@@ -29,6 +29,7 @@ Các container sử dụng chung kernel xv6.
 - cont_setroot(): Cấu hình thư mục gốc.
 - cont_set_mem(): Cấu hình giới hạn RAM.
 - cont_set_cpu(): Cấu hình giới hạn CPU.
+- cont_destroy(): Hủy container rỗng và giải phóng slot để tái sử dụng.
 
 ## 4. Quản lý tiến trình
 
@@ -104,10 +105,8 @@ Thứ tự khóa liên quan:
 
 - Chưa hỗ trợ strict CPU quota.
 - Chưa loại bỏ hoàn toàn rủi ro sleeplock.
-- Chưa hỗ trợ destroy/reuse container.
-- File descriptor kế thừa chưa được cách ly tuyệt đối.
+- File descriptor chỉ được lọc qua launcher `container-run`; chưa có cách ly ở cấp kernel cho mọi đường khởi chạy.
 - Memory quota không tính toàn bộ kernel overhead.
-- Container-run chưa được xác nhận tích hợp.
 
 ## 12. Kết luận
 
@@ -117,3 +116,16 @@ kiểm thử cho phần lớn yêu cầu kỹ thuật.
 
 Các hạn chế được ghi nhận để tiếp tục phát triển
 trong những tuần tiếp theo.
+
+## 13. Cập nhật vòng đời container và launcher (tuần 5)
+
+- `cont_destroy(id)` chỉ thành công với container active nhưng không còn process và không còn trang user được tính quota. Kernel tách root reference và đánh dấu slot inactive dưới lock, sau đó thả inode reference ngoài lock. `kcontainer_create()` có thể khởi tạo lại slot đã hủy. Nguồn: `kernel/proc.c`, `kcontainer_destroy()`/`kcontainer_create()`; [SCRUM98 handoff](../week5_handoff_files/Scrum98_handoff.md), mục 3–4.
+- `container-run` tự dọn container sau khi child đã kết thúc và được reap; thời hạn chờ cleanup là 10 tick. `-k` giữ slot, `-d <id>` hủy slot rỗng và `-l` liệt kê trạng thái/slot trống. Nếu cleanup timeout hoặc accounting chưa về 0, launcher báo và giữ container. Nguồn: `user/container-run.c`; [SCRUM98 handoff](../week5_handoff_files/Scrum98_handoff.md), mục 1 và 5.
+- Việc đóng FD kế thừa diễn ra trong user-space: launcher gọi `cont_enter()`, đóng FD 3 đến `NOFILE-1`, rồi `exec()`. FD 0–2 tiếp tục được kế thừa. Kernel chưa thêm chính sách đóng FD theo container. Nguồn: `user/container-run.c`; [SCRUM-100 handoff](../week5_handoff_files/SCRUM-100_handoff.md), mục 3.
+
+## 14. Kết quả tuần 5 và trạng thái còn lại
+
+- Lifecycle destroy/reuse và `lifetest` đã merge; T15 đạt PASS. Nguồn: `docs/week5_handoff_files/Scrum98_handoff.md`, commits `bedef4a`, `ebf7075`, `dffd5e9`.
+- CPU runtime được tính bằng `r_time()` quanh các lần chuyển ngữ cảnh; quota vẫn là soft quota. Trong SCRUM-99.6 có một lượt vượt mốc tham chiếu 3.000.000 đơn vị runtime (đỉnh 3.001.804), nên mốc này chưa được chứng minh là cận cứng. SCRUM-99.3 vẫn có điều kiện và chưa triển khai. Nguồn: `docs/cpu_quota_design.md`, mục 12.4; `docs/week5_handoff_files/SCRUM-99.6_cpu_overshoot.txt`.
+- SCRUM-100 FD isolation đạt PASS trong phạm vi `container-run`. Các bài physical OOM M01–M04 vẫn INCONCLUSIVE vì thiếu bằng chứng trực tiếp từ allocator. Nguồn: `docs/week5_handoff_files/SCRUM-100_handoff.md`, mục 1–2; `docs/integration_test_matrix.md`, T09 và SCRUM-100.4.
+- Các hạng mục 2.3, 2.5 và Task 5 chưa làm; không có commit hoặc evidence trong handoff tuần 5 xác nhận hoàn thành các hạng mục này.
