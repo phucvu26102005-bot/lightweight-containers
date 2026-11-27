@@ -14,6 +14,7 @@ initsleeplock(struct sleeplock *lk, char *name)
 {
   initlock(&lk->lk, "sleep lock");
   lk->name = name;
+  lk->inode_lock = 0;
   lk->locked = 0;
   lk->pid = 0;
 }
@@ -29,7 +30,10 @@ acquiresleep(struct sleeplock *lk)
     acquire(&lk->lk);
   }
   lk->locked = 1;
-  lk->pid = myproc()->pid;
+  struct proc *p = myproc();
+  lk->pid = p->pid;
+  if (lk->inode_lock)
+    p->inode_locks_held++;
   release(&lk->lk);
 }
 
@@ -37,6 +41,12 @@ void
 releasesleep(struct sleeplock *lk)
 {
   acquire(&lk->lk);
+  if (lk->inode_lock) {
+    struct proc *p = myproc();
+    if (!lk->locked || lk->pid != p->pid || p->inode_locks_held == 0)
+      panic("inode releasesleep");
+    p->inode_locks_held--;
+  }
   lk->locked = 0;
   lk->pid = 0;
   wakeup(lk);

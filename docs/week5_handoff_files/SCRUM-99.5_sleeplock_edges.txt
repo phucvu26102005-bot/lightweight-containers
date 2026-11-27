@@ -1,0 +1,272 @@
+SCRUM-99.5 — Supplemental multi-holder and accounting stress
+The temporary instrumented kernel uses the same safeguard logic. It adds
+counters to private copies of proc.c, sleeplock.c, and virtio_disk.c. The
+instrumentation is outside the repository and prints after all workers exit.
+The guest creates three max-sized files, then dispatches three readers in one
+container. Each reads its own inode eight times and uses unlink to exercise
+nested directory and file inode locks. The host reaps the namespace leader
+and checks zero processes and zero charged pages.
+The 1/2 run increases the opportunity for slices to straddle a period.
+The overlap counter counts reservations with another exception still active.
+The charge counter sums changes to the allowance; delta sums full measured
+exceptional slices. Both include slices crossing the period boundary.
+
+--- 1/2 transcript ---
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel /tmp/s99stress/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-kfc82lso/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: f3stress
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ f3stress
+EDGE_TRACE multi=1 nested=1 io=1 crossing=75 admits=6167 overlap=0 inflight=0 charge=108851909 delta=108851909
+EDGE_RESULT workers=3 reads=8 quota=1/2 cleanup=PASS
+$
+SUITE f3stress PASS
+
+--- Reproduction source for the 1/2 guest fixture ---
+#include "kernel/types.h"
+#include "kernel/fcntl.h"
+#include "kernel/fs.h"
+#include "user/user.h"
+
+#define WORKERS 3
+#define READS 8
+#define SIZE (MAXFILE * BSIZE)
+
+static char *paths[] = {"/a99", "/b99", "/c99"};
+
+static void
+reader(int fd, const char *path)
+{
+  char go, *buf = sbrklazy(SIZE);
+  if (buf == SBRK_ERROR || read(fd, &go, 1) != 1)
+    exit(1);
+  close(fd);
+  for (int i = 0; i < READS; i++) {
+    int f = open(path, O_RDONLY);
+    if (f < 0 || read(f, buf, SIZE) != SIZE || buf[SIZE-1] != 'x')
+      exit(1);
+    close(f);
+  }
+  // unlink holds both the parent and the file inode sleeplock.
+  exit(unlink(path) < 0);
+}
+
+int
+main(void)
+{
+  int gate[2], status, failed = 0;
+  struct container_info info;
+  char data[BSIZE];
+
+  memset(data, 'x', sizeof(data));
+  for (int i = 0; i < WORKERS; i++) {
+    int fd = open(paths[i], O_CREATE | O_WRONLY);
+    if (fd < 0)
+      exit(1);
+    for (int j = 0; j < MAXFILE; j++)
+      if (write(fd, data, sizeof(data)) != sizeof(data))
+        exit(1);
+    close(fd);
+  }
+
+  int id = cont_create(WORKERS + 1);
+  if (id < 0 || cont_setroot(id, "/") < 0 || cont_set_cpu(id, 1, 2) < 0 ||
+      pipe(gate) < 0)
+    exit(1);
+  int leader = fork();
+  if (leader < 0)
+    exit(1);
+  if (leader == 0) {
+    close(gate[1]);
+    if (cont_enter(id) < 0)
+      exit(1);
+    for (int i = 0; i < WORKERS; i++) {
+      int child = fork();
+      if (child < 0)
+        exit(1);
+      if (child == 0)
+        reader(gate[0], paths[i]);
+    }
+    close(gate[0]);
+    for (int i = 0; i < WORKERS; i++)
+      if (wait(&status) < 0 || status != 0)
+        failed = 1;
+    exit(failed);
+  }
+  close(gate[0]);
+  if (write(gate[1], "123", WORKERS) != WORKERS)
+    failed = 1;
+  close(gate[1]);
+  if (wait(&status) != leader || status != 0 ||
+      cont_info(id, &info) < 0 || info.proc_count || info.pages_used)
+    failed = 1;
+  if (cont_set_cpu(id, 0, 2) < 0)
+    failed = 1;
+  printf("EDGE_RESULT workers=%d reads=%d quota=1/2 cleanup=%s\n",
+         WORKERS, READS, failed ? "FAIL" : "PASS");
+  exit(failed);
+}
+
+--- Temporary 1/2 instrumentation/build source ---
+from pathlib import Path
+import subprocess, shlex, re
+out=Path('/tmp/s99stress')
+def run(args):
+    subprocess.run(args,check=True)
+def read(f):
+    return (Path('kernel')/f).read_text()
+src=read('proc.c')
+src=src.replace('static struct container containers[NCONTAINER];','''static struct container containers[NCONTAINER];
+int edge_holders, edge_multi, edge_nested, edge_io;
+static int edge_active, edge_overlap, edge_cross, edge_admissions;
+static uint64 edge_delta, edge_charged;''')
+src=src.replace('  return 0;\n}\n\n// Configure the user-page', '''  if (quota == 0 && period == 2)
+    printk("EDGE_TRACE multi=%d nested=%d io=%d crossing=%d admits=%d overlap=%d inflight=%d charge=%lu delta=%lu\\n",
+           edge_multi, edge_nested, edge_io, edge_cross, edge_admissions,
+           edge_overlap, edge_active, edge_charged, edge_delta);
+  return 0;
+}
+
+// Configure the user-page''')
+src=src.replace('    c->cpu_sleeplock_runtime += now - start;', '''    if (start < c->cpu_period_start)
+      edge_cross++;
+    edge_delta += now - start;
+    uint64 edge_previous = c->cpu_sleeplock_runtime;
+    c->cpu_sleeplock_runtime += now - start;
+    edge_charged += c->cpu_sleeplock_runtime - edge_previous;
+    edge_active--;''')
+src=src.replace('    c->cpu_sleeplock_inflight = 1;', '''    edge_admissions++;
+    if (++edge_active > 1)
+      edge_overlap++;
+    c->cpu_sleeplock_inflight = 1;''')
+(out/'proc.c').write_text(src)
+src=read('sleeplock.c').replace('void\ninitsleeplock','extern int edge_holders, edge_multi, edge_nested;\n\nvoid\ninitsleeplock')
+src=src.replace('  if (lk->inode_lock)\n    p->inode_locks_held++;','''  if (lk->inode_lock) {
+    p->inode_locks_held++;
+    if (p->container && p->container->id) {
+      if (p->inode_locks_held > 1)
+        __atomic_store_n(&edge_nested, 1, __ATOMIC_RELAXED);
+      if (p->inode_locks_held == 1 &&
+          __atomic_add_fetch(&edge_holders, 1, __ATOMIC_RELAXED) > 1)
+        __atomic_store_n(&edge_multi, 1, __ATOMIC_RELAXED);
+    }
+  }''').replace('    p->inode_locks_held--;','''    p->inode_locks_held--;
+    if (!p->inode_locks_held && p->container && p->container->id)
+      __atomic_sub_fetch(&edge_holders, 1, __ATOMIC_RELAXED);''')
+(out/'sleeplock.c').write_text(src)
+src=read('virtio_disk.c').replace('#include "virtio.h"', '#include "virtio.h"\n#include "proc.h"').replace('    sleep_prepare(b);','''    extern int edge_io;
+    if (myproc()->container && myproc()->container->id &&
+        myproc()->inode_locks_held)
+      __atomic_store_n(&edge_io, 1, __ATOMIC_RELAXED);
+    sleep_prepare(b);''')
+(out/'virtio_disk.c').write_text(src)
+commands=subprocess.check_output(['make','-nB','kernel/kernel'],text=True).splitlines()
+for name in ('proc','sleeplock','virtio_disk'):
+    args=shlex.split(next(line for line in commands if f'-c -o kernel/{name}.o ' in line))
+    run([str(out/(name+Path(a).suffix)) if a in (f'kernel/{name}.o',f'kernel/{name}.c') else a for a in args]+['-Ikernel'])
+args=shlex.split(next(line for line in commands if ' -T kernel/kernel.ld ' in line))
+run([str(out/Path(a).name) if a in ('kernel/kernel','kernel/proc.o','kernel/sleeplock.o','kernel/virtio_disk.o') else a for a in args])
+gcc=shlex.split(next(line for line in commands if '-c -o kernel/proc.o ' in line))
+run(gcc[:gcc.index('-c')]+['-c','-o',str(out/'stress.o'),str(out/'stress.c')])
+run([args[0],'-z','max-page-size=4096','-T','user/user.ld','-o',str(out/'_f3stress'),str(out/'stress.o'),'user/ulib.o','user/usys.o','user/printf.o','user/umalloc.o'])
+make=subprocess.check_output(['make','-np','fs.img'],text=True)
+programs=re.search(r'^UPROGS = (.*)$',make,re.M)[1].replace('$U','user').split()
+# mkfs accepts user/ paths and strips leading underscores. Use a local symlink in the scratch directory for the added binary.
+for item in ['README','mkfs/mkfs',*programs]:
+    dst=out/item
+    dst.parent.mkdir(exist_ok=True)
+    if not dst.exists():
+        dst.symlink_to(Path(item).resolve())
+(out/'user/_f3stress').symlink_to(out/'_f3stress')
+subprocess.run(['mkfs/mkfs','fs.img','README',*programs,'user/_f3stress'],cwd=out,check=True)
+
+--- 1/20 stress with allowance exhaustion ---
+The same workload ran with a 20-tick period. denied counts scheduler
+checks where quota and allowance were both exhausted, an inode holder
+was eligible by ownership, and no exceptional dispatch was in flight.
+A denial means no new exceptional slice was dispatched at that check.
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel /tmp/s99stress/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-x122vy0n/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: f3stress
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ f3stress
+EDGE_TRACE multi=1 nested=1 io=1 crossing=0 admits=6997 overlap=0 inflight=0 charge=139352740 delta=139352740 denied=2983
+EDGE_RESULT workers=3 reads=8 quota=1/20 cleanup=PASS
+$
+SUITE f3stress PASS
+
+--- 1/20 fixture modifications relative to the 1/2 source ---
+--- /tmp/s99stress/stress-crossing.c	2026-11-25 22:53:25.345962558 +0700
++++ /tmp/s99stress/stress.c	2026-11-25 22:53:25.390257990 +0700
+@@ -45,7 +45,7 @@
+   }
+
+   int id = cont_create(WORKERS + 1);
+-  if (id < 0 || cont_setroot(id, "/") < 0 || cont_set_cpu(id, 1, 2) < 0 ||
++  if (id < 0 || cont_setroot(id, "/") < 0 || cont_set_cpu(id, 1, 20) < 0 ||
+       pipe(gate) < 0)
+     exit(1);
+   int leader = fork();
+@@ -75,9 +75,9 @@
+   if (wait(&status) != leader || status != 0 ||
+       cont_info(id, &info) < 0 || info.proc_count || info.pages_used)
+     failed = 1;
+-  if (cont_set_cpu(id, 0, 2) < 0)
++  if (cont_set_cpu(id, 0, 20) < 0)
+     failed = 1;
+-  printf("EDGE_RESULT workers=%d reads=%d quota=1/2 cleanup=%s\n",
++  printf("EDGE_RESULT workers=%d reads=%d quota=1/20 cleanup=%s\n",
+          WORKERS, READS, failed ? "FAIL" : "PASS");
+   exit(failed);
+ }
+
+--- 1/20 temporary instrumentation changes ---
+--- /tmp/s99stress/build-crossing.py	2026-11-25 22:53:25.342529541 +0700
++++ /tmp/s99stress/build.py	2026-11-25 22:53:25.390431628 +0700
+@@ -8,12 +8,12 @@
+ src=read('proc.c')
+ src=src.replace('static struct container containers[NCONTAINER];','''static struct container containers[NCONTAINER];
+ int edge_holders, edge_multi, edge_nested, edge_io;
+-static int edge_active, edge_overlap, edge_cross, edge_admissions;
++static int edge_active, edge_overlap, edge_cross, edge_admissions, edge_denied;
+ static uint64 edge_delta, edge_charged;''')
+-src=src.replace('  return 0;\n}\n\n// Configure the user-page', '''  if (quota == 0 && period == 2)
+-    printk("EDGE_TRACE multi=%d nested=%d io=%d crossing=%d admits=%d overlap=%d inflight=%d charge=%lu delta=%lu\\n",
++src=src.replace('  return 0;\n}\n\n// Configure the user-page', '''  if (quota == 0 && period == 20)
++    printk("EDGE_TRACE multi=%d nested=%d io=%d crossing=%d admits=%d overlap=%d inflight=%d charge=%lu delta=%lu denied=%d\\n",
+            edge_multi, edge_nested, edge_io, edge_cross, edge_admissions,
+-           edge_overlap, edge_active, edge_charged, edge_delta);
++           edge_overlap, edge_active, edge_charged, edge_delta, edge_denied);
+   return 0;
+ }
+
+@@ -29,6 +29,11 @@
+     if (++edge_active > 1)
+       edge_overlap++;
+     c->cpu_sleeplock_inflight = 1;''')
++src=src.replace('  if (!allowed && p->inode_locks_held', """
++  if (!allowed && p->inode_locks_held && !c->cpu_sleeplock_inflight &&
++      c->cpu_sleeplock_runtime >= CPU_SLEEPLOCK_ALLOWANCE)
++    edge_denied++;
++  if (!allowed && p->inode_locks_held""")
+ (out/'proc.c').write_text(src)
+ src=read('sleeplock.c').replace('void\ninitsleeplock','extern int edge_holders, edge_multi, edge_nested;\n\nvoid\ninitsleeplock')
+ src=src.replace('  if (lk->inode_lock)\n    p->inode_locks_held++;','''  if (lk->inode_lock) {
+@@ -67,5 +72,6 @@
+     dst.parent.mkdir(exist_ok=True)
+     if not dst.exists():
+         dst.symlink_to(Path(item).resolve())
+-(out/'user/_f3stress').symlink_to(out/'_f3stress')
++if not (out/'user/_f3stress').exists():
++    (out/'user/_f3stress').symlink_to(out/'_f3stress')
+ subprocess.run(['mkfs/mkfs','fs.img','README',*programs,'user/_f3stress'],cwd=out,check=True)

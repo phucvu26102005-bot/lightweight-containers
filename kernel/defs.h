@@ -119,7 +119,6 @@ int             kcontainer_set_cpu(int, int, int);
 int             kcontainer_set_mem(int, int);
 int             container_reserve_pages(struct container *, int);
 void            container_release_pages(struct container *, int);
-int             container_cpu_allowed(struct container *);
 
 // swtch.S
 void            swtch(struct context*, struct context*);

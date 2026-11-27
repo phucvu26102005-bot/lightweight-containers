@@ -107,6 +107,12 @@ prepare_return(void)
   // kerneltrap() to usertrap(). because a trap from kernel
   // code to usertrap would be a disaster, turn off interrupts.
   intr_off();
+  // A dispatch admitted to release an inode lock cannot run user code.
+  if (p->cpu_run_exception) {
+    if (p->inode_locks_held)
+      panic("user return with inode lock");
+    yield();
+  }
 
   // send syscalls, interrupts, and exceptions to uservec in trampoline.S
   uint64 trampoline_uservec = TRAMPOLINE + (uservec - trampoline);

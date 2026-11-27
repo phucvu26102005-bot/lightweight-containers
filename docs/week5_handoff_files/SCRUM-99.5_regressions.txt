@@ -1,0 +1,358 @@
+SCRUM-99.5 — CPU and related regression tests
+Build: make -j8 CPUS=3 kernel/kernel fs.img
+Each command ran on a fresh filesystem copy with QEMU -smp 3.
+The first roottest failed during setup because /c1 and /outside.txt do
+not exist on a fresh image. The rerun used setupc1 before roottest and
+completed with zero failures. The kernel was identical in both runs.
+
+--- First regression suite ---
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-d1ydwppo/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: cputest
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+cont_info before workload: id=1 period=20 quota=5 used=0
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 24
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 44
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 64
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 84
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 104
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 124
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 144
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 164
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 184
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 204
+cont_info during workload: id=1 period=20 quota=5 used=0
+A window 1 (20 ticks): 8985000 iterations
+A window 2 (20 ticks): 7105000 iterations
+A window 3 (20 ticks): 9931000 iterations
+A window 4 (20 ticks): 8710000 iterations
+A window 5 (20 ticks): 8869000 iterations
+A window 6 (20 ticks): 9095000 iterations
+A window 7 (20 ticks): 8809000 iterations
+A window 8 (20 ticks): 9570000 iterations
+A window 9 (20 ticks): 9330000 iterations
+A window 10 (20 ticks): 11185000 iterations
+RESULT: container A iterations=91589000 zero_windows=0
+RESULT: host B iterations=333584000
+cont_info after workload: id=1 period=20 quota=5 used=0
+=== CPU QUOTA TEST PASS ===
+$
+SUITE cputest PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-264uw4yn/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: cpusafetytest
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusafetytest
+=== SCRUM-95 CPU SAFETY TEST ===
+
+[CPU-S01] Short-burst workload
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=289174 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=434518 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=144558 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=313174 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=164764 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=299524 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=158915 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=305652 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=160855 proc=4
+CPU_RESULT: quota=5 burst=1 workers=3 iterations=1500000
+CPU_CASE: PASS
+
+[CPU-S02] Multi-worker shared quota
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7428178 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7428178 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7936100 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7936100 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7912782 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7912782 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7844735 proc=4
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7576312 proc=4
+CPU_RESULT: quota=5 burst=0 workers=3 iterations=164055000
+CPU_CASE: PASS
+
+[CPU-S02] Unlimited CPU reference
+CPU_SAMPLE: id=3 quota=0 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=3 quota=0 used=30 runtime=30989582 proc=4
+CPU_SAMPLE: id=3 quota=0 used=1 runtime=1875087 proc=4
+CPU_SAMPLE: id=3 quota=0 used=31 runtime=31725726 proc=4
+CPU_SAMPLE: id=3 quota=0 used=2 runtime=2050009 proc=4
+CPU_SAMPLE: id=3 quota=0 used=31 runtime=31916622 proc=4
+CPU_SAMPLE: id=3 quota=0 used=2 runtime=2232410 proc=4
+CPU_SAMPLE: id=3 quota=0 used=32 runtime=32125818 proc=4
+CPU_SAMPLE: id=3 quota=0 used=2 runtime=2425012 proc=4
+CPU_SAMPLE: id=3 quota=0 used=32 runtime=32317923 proc=4
+CPU_RESULT: quota=0 burst=0 workers=3 iterations=1623735000
+CPU_CASE: PASS
+
+=== CPU SAFETY TEST: 0 failures ===
+$
+SUITE cpusafetytest PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-va2wwsn3/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: cpuisotest
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuisotest
+=== CPU CONTAINER ISOLATION TEST ===
+ISOLATION_RESULT: A quota=2 iterations=79270000
+ISOLATION_RESULT: B quota=10 iterations=489750000
+PASS: higher-quota worker made more progress
+PASS: independent quotas and resource recovery
+=== CPU ISOLATION TEST: 0 failures ===
+$
+SUITE cpuisotest PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-jgqhebra/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: cpulocktest
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpulocktest
+=== SCRUM-95 CPU LOCK TEST ===
+LOCK_RESULT: worker=B rounds=100 elapsed=29 ticks
+PASS: worker 5 completed
+LOCK_RESULT: worker=A rounds=100 elapsed=418 ticks
+PASS: worker 4 completed
+=== CPU LOCK TEST: 0 failures ===
+$
+SUITE cpulocktest PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-gte3psmz/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: pidns_test
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$
+SUITE pidns_test PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-3bw336kp/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: memquotatest
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Created lusertrap(): unexpected scause 0xf pid=7
+a            sepc=0x558 stval=0x1b000
+zy allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$
+SUITE memquotatest PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-fvr9mvb7/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: roottest
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ roottest
+=== ROOT DIRECTORY TEST ===
+FAIL: open outside file before chroot
+FAIL: set container root
+FAIL: container root can only be set once
+FAIL: chroot /c1
+$
+SUITE roottest FAIL
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-6pu07d5b/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: usertests unlinkread
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ usertests unlinkread
+usertests starting
+test unlinkread: OK
+ALL TESTS PASSED
+$
+SUITE usertests unlinkread PASS
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-abzxt0id/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: usertests subdir
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ usertests subdir
+usertests starting
+test subdir: OK
+ALL TESTS PASSED
+$
+SUITE usertests subdir PASS
+
+--- Root isolation rerun with the fixture ---
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/s99-suite-isz019a0/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+Guest: setupc1 ; roottest
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1 ; roottest
+PASS: /c1 root fixture ready
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$
+SUITE setupc1 ; roottest PASS

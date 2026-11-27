@@ -188,6 +188,7 @@ iinit()
   initlock(&itable.lock, "itable");
   for (i = 0; i < NINODE; i++) {
     initsleeplock(&itable.inode[i].lock, "inode");
+    itable.inode[i].lock.inode_lock = 1;
   }
 }
 

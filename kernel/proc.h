@@ -95,6 +95,8 @@ struct container {
   uint64 cpu_used_ticks;
   uint64 cpu_period_start;
   uint64 cpu_used_runtime;
+  uint64 cpu_sleeplock_runtime; // Exception runtime charged in this period
+  int cpu_sleeplock_inflight;   // At most one exceptional dispatch
   int max_pages; // 0 = unlimited
   int pages_used;
   struct spinlock lock; // Protect container data
@@ -140,6 +142,10 @@ struct proc {
   struct inode *root;          // Root directory
   struct container *container; // Container this process belongs to
  // struct container *container;
+  // Only the running owner updates this count with interrupts off.
+  // Scheduler reads it for RUNNABLE under the p->lock switch handoff.
+  uint inode_locks_held;
+  int cpu_run_exception; // Set before dispatch, read by the current process
   uint64 cpu_run_start; 
   struct container *cpu_run_owner;
   char name[16];               // Process name (debugging)

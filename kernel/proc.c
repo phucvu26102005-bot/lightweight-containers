@@ -13,6 +13,15 @@ struct proc proc[NPROC];
 // Static container table.
 static struct container containers[NCONTAINER];
 
+#ifdef CPU_OVERSHOOT_TRACE
+#define CPU_TRACE_PERIODS 32
+// Protected by the corresponding container lock.
+static struct cpu_trace {
+  uint64 periods;
+  uint64 runtime[CPU_TRACE_PERIODS];
+} cpu_traces[NCONTAINER];
+#endif
+
 struct proc *initproc;
 
 int nextpid = 1;
@@ -312,6 +321,8 @@ found:
   p->pid = allocpid();
   p->virtual_pid = 0;
   p->state = USED;
+  p->inode_locks_held = 0;
+  p->cpu_run_exception = 0;
   p->container = 0; //reset
   p->root = 0;
 
@@ -345,6 +356,8 @@ found:
 static void
 freeproc(struct proc *p)
 {
+  if (p->inode_locks_held || p->cpu_run_exception)
+    panic("freeproc cpu sleeplock");
   if (p->trapframe)
     kfree((void *)p->trapframe);
   p->trapframe = 0;
@@ -708,7 +721,8 @@ kwait(uint64 addr)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
-static void container_runtime_charge(struct container *, uint64);
+static int container_cpu_admit(struct proc *);
+static void container_runtime_charge(struct container *, uint64, int);
 static void container_runtime_refresh(struct container *, uint64);
 
 void
@@ -732,9 +746,9 @@ scheduler(void)
       acquire(&p->lock);
       if (p->state == RUNNABLE) {
         // Keep throttled processes runnable; a later timer tick will let
-        // container_cpu_allowed() reset their period. Lock order is
+        // container_cpu_admit() reset their period. Lock order is
         // p->lock -> container->lock, and the helper releases it here.
-        if (p->container != 0 && !container_cpu_allowed(p->container)) {
+        if (!container_cpu_admit(p)) {
           release(&p->lock);
           continue;
         }
@@ -749,7 +763,8 @@ scheduler(void)
         swtch(&c->context, &p->context);
 
         container_runtime_charge(p->cpu_run_owner,
-                                 p->cpu_run_start);
+                                 p->cpu_run_start, p->cpu_run_exception);
+        p->cpu_run_exception = 0;
         p->cpu_run_owner = 0;
         p->cpu_run_start = 0;
 
@@ -1070,7 +1085,8 @@ kcontainer_destroy(int id)
 
   c = &containers[id];
   acquire(&c->lock);
-  if (!c->active || c->proc_count != 0 || c->pages_used != 0) {
+  if (!c->active || c->proc_count != 0 || c->pages_used != 0 ||
+      c->cpu_sleeplock_inflight) {
     release(&c->lock);
     return -1;
   }
@@ -1085,6 +1101,10 @@ kcontainer_destroy(int id)
   c->cpu_used_ticks = 0;
   c->cpu_used_runtime = 0;
   c->cpu_period_start = r_time();
+  c->cpu_sleeplock_runtime = 0;
+#ifdef CPU_OVERSHOOT_TRACE
+  memset(&cpu_traces[id], 0, sizeof(cpu_traces[id]));
+#endif
   c->pages_used = 0;
   c->next_virtual_pid = 0;
   release(&c->lock);
@@ -1103,6 +1123,10 @@ int
 kcontainer_set_cpu(int id, int quota, int period)
 {
   struct container *c;
+#ifdef CPU_OVERSHOOT_TRACE
+  struct cpu_trace trace = {0};
+  uint64 old_quota = 0, tail = 0;
+#endif
 
   if (!container_is_host() || id <= 0 || id >= NCONTAINER || quota < 0 ||
       period <= 0 || quota > period)
@@ -1114,12 +1138,31 @@ kcontainer_set_cpu(int id, int quota, int period)
     release(&c->lock);
     return -1;
   }
+#ifdef CPU_OVERSHOOT_TRACE
+  if (quota == 0 && c->cpu_quota_ticks != 0) {
+    trace = cpu_traces[id];
+    old_quota = c->cpu_quota_ticks;
+    tail = c->cpu_used_runtime;
+  }
+  memset(&cpu_traces[id], 0, sizeof(cpu_traces[id]));
+#endif
   c->cpu_period_ticks = period;
   c->cpu_quota_ticks = quota;
   c->cpu_used_ticks = 0;
   c->cpu_used_runtime = 0;
+  c->cpu_sleeplock_runtime = 0;
+  // A dispatch already admitted retains its slot until it is charged.
   c->cpu_period_start = r_time();
   release(&c->lock);
+#ifdef CPU_OVERSHOOT_TRACE
+  // Dump after the experiment and outside the container lock.
+  if (old_quota != 0) {
+    for (uint64 i = 0; i < trace.periods && i < CPU_TRACE_PERIODS; i++)
+      printk("CPU_PERIOD index=%lu runtime=%lu\n", i, trace.runtime[i]);
+    printk("CPU_TRACE quota=%lu periods=%lu tail=%lu\n",
+           old_quota, trace.periods, tail);
+  }
+#endif
   return 0;
 }
 
@@ -1146,6 +1189,7 @@ kcontainer_set_mem(int id, int max_pages)
 // Charge one approximate CPU tick to the process's container.
 // One nominal CPU tick in RISC-V time-counter units.
 #define CPU_TICK_RUNTIME 1000000ULL
+#define CPU_SLEEPLOCK_ALLOWANCE (4 * CPU_TICK_RUNTIME)
 
 // Caller must hold c->lock.
 static void
@@ -1162,15 +1206,24 @@ container_runtime_refresh(struct container *c, uint64 now)
 
   if (elapsed >= period) {
     periods = elapsed / period;
+#ifdef CPU_OVERSHOOT_TRACE
+    if (c->id != 0 && c->cpu_quota_ticks != 0) {
+      struct cpu_trace *trace = &cpu_traces[c->id];
+      if (trace->periods < CPU_TRACE_PERIODS)
+        trace->runtime[trace->periods] = c->cpu_used_runtime;
+      trace->periods += periods;
+    }
+#endif
     c->cpu_period_start += periods * period;
     c->cpu_used_runtime = 0;
     c->cpu_used_ticks = 0;
+    c->cpu_sleeplock_runtime = 0;
   }
 }
 
 // Account the current-period portion of a completed runtime slice.
 static void
-container_runtime_charge(struct container *c, uint64 start)
+container_runtime_charge(struct container *c, uint64 start, int exception)
 {
   uint64 now, elapsed;
 
@@ -1181,6 +1234,14 @@ container_runtime_charge(struct container *c, uint64 start)
   now = r_time();
 
   container_runtime_refresh(c, now);
+
+  if (exception) {
+    if (!c->cpu_sleeplock_inflight || now < start)
+      panic("cpu sleeplock charge");
+    // Charge the whole exceptional slice to its completion period.
+    c->cpu_sleeplock_runtime += now - start;
+    c->cpu_sleeplock_inflight = 0;
+  }
 
   if (start < c->cpu_period_start)
     start = c->cpu_period_start;
@@ -1197,10 +1258,11 @@ container_runtime_charge(struct container *c, uint64 start)
   release(&c->lock);
 }
 
-// Decide whether a container has CPU runtime remaining.
-int
-container_cpu_allowed(struct container *c)
+// Caller holds p->lock. Reserve any exceptional dispatch under c->lock.
+static int
+container_cpu_admit(struct proc *p)
 {
+  struct container *c = p->container;
   uint64 limit;
   int allowed;
 
@@ -1215,6 +1277,12 @@ container_cpu_allowed(struct container *c)
 
   allowed = (limit == 0 ||
              c->cpu_used_runtime < limit);
+  if (!allowed && p->inode_locks_held && !c->cpu_sleeplock_inflight &&
+      c->cpu_sleeplock_runtime < CPU_SLEEPLOCK_ALLOWANCE) {
+    c->cpu_sleeplock_inflight = 1;
+    p->cpu_run_exception = 1;
+    allowed = 1;
+  }
 
   release(&c->lock);
 
@@ -1297,7 +1365,8 @@ kcontainer_enter(int id)
   // Finish accounting for the old container before
   // starting runtime accounting for the new container.
   container_runtime_charge(p->cpu_run_owner,
-                           p->cpu_run_start);
+                           p->cpu_run_start, p->cpu_run_exception);
+  p->cpu_run_exception = 0;
   p->cpu_run_owner = new;
   p->cpu_run_start = r_time();
 

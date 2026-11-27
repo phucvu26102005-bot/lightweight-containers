@@ -1,0 +1,907 @@
+SCRUM-99.6 / final CPU quota overshoot regression / 3 harts
+Build: make -B -j8 CPUS=3 CPU_OVERSHOOT_TRACE=1 kernel/kernel fs.img
+Test (existing runner, separate output destination):
+python3 - <<'PYTHON'
+import runpy
+from pathlib import Path
+run = runpy.run_path('test-cpu-overshoot.py')['main']
+run.__globals__['EVIDENCE'] = Path('docs/week5_handoff_files/SCRUM-99.6_cpu_overshoot.txt')
+raise SystemExit(run())
+PYTHON
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+
+Each configuration uses a fresh boot, one separate host baseline with
+the same worker count, then five container trials. Workers share a
+222-uptime-tick deadline. Runtime includes all charged container tasks.
+1 CPU tick = 1,000,000 RISC-V time-counter units. Per-period result is
+the final charged runtime before reset, which is the counter maximum.
+Period 0 includes startup; tail is the final partial period. Runtime
+totals and peak overshoot include both. Accounting clips a slice at
+reset, so charged runtime can omit actual CPU time across boundaries.
+PASS means valid measurement and successful worker cleanup. Positive
+overshoot is reported independently because the configured quota is soft.
+To restore an uninstrumented build: make -B -j8 CPUS=3 kernel/kernel fs.img
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-bi7b5efw/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 1
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 1
+CPU_CONFIG quota=2 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1222725000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2817197
+CPU_PERIOD index=1 runtime=2002492
+CPU_PERIOD index=2 runtime=2005817
+CPU_PERIOD index=3 runtime=2010337
+CPU_PERIOD index=4 runtime=2010464
+CPU_PERIOD index=5 runtime=2006232
+CPU_PERIOD index=6 runtime=2008559
+CPU_PERIOD index=7 runtime=2008996
+CPU_PERIOD index=8 runtime=2011202
+CPU_PERIOD index=9 runtime=2006645
+CPU_PERIOD index=10 runtime=2010526
+CPU_PERIOD index=11 runtime=2005963
+CPU_TRACE quota=2 periods=12 tail=91392
+CPU_RESULT ticks=240 iterations=74635000 ratio_bp=610 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2841444
+CPU_PERIOD index=1 runtime=2003769
+CPU_PERIOD index=2 runtime=2006944
+CPU_PERIOD index=3 runtime=2010276
+CPU_PERIOD index=4 runtime=2011718
+CPU_PERIOD index=5 runtime=2009123
+CPU_PERIOD index=6 runtime=2003312
+CPU_PERIOD index=7 runtime=2004709
+CPU_PERIOD index=8 runtime=2005476
+CPU_PERIOD index=9 runtime=2004570
+CPU_PERIOD index=10 runtime=2004713
+CPU_PERIOD index=11 runtime=2007746
+CPU_TRACE quota=2 periods=12 tail=82795
+CPU_RESULT ticks=238 iterations=81040000 ratio_bp=662 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2661506
+CPU_PERIOD index=1 runtime=2003958
+CPU_PERIOD index=2 runtime=2003965
+CPU_PERIOD index=3 runtime=2007408
+CPU_PERIOD index=4 runtime=2008090
+CPU_PERIOD index=5 runtime=2004652
+CPU_PERIOD index=6 runtime=2007720
+CPU_PERIOD index=7 runtime=2004756
+CPU_PERIOD index=8 runtime=2008575
+CPU_PERIOD index=9 runtime=2006306
+CPU_PERIOD index=10 runtime=2007857
+CPU_PERIOD index=11 runtime=2005042
+CPU_TRACE quota=2 periods=12 tail=80013
+CPU_RESULT ticks=239 iterations=81040000 ratio_bp=662 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=2864565
+CPU_PERIOD index=1 runtime=2007074
+CPU_PERIOD index=2 runtime=2003614
+CPU_PERIOD index=3 runtime=2003150
+CPU_PERIOD index=4 runtime=2008621
+CPU_PERIOD index=5 runtime=2007567
+CPU_PERIOD index=6 runtime=2007466
+CPU_PERIOD index=7 runtime=2006557
+CPU_PERIOD index=8 runtime=2005808
+CPU_PERIOD index=9 runtime=2009681
+CPU_PERIOD index=10 runtime=2003408
+CPU_PERIOD index=11 runtime=2006402
+CPU_TRACE quota=2 periods=12 tail=87838
+CPU_RESULT ticks=238 iterations=94940000 ratio_bp=776 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=2850456
+CPU_PERIOD index=1 runtime=2005954
+CPU_PERIOD index=2 runtime=2002568
+CPU_PERIOD index=3 runtime=2007094
+CPU_PERIOD index=4 runtime=2006609
+CPU_PERIOD index=5 runtime=2004482
+CPU_PERIOD index=6 runtime=2010101
+CPU_PERIOD index=7 runtime=2004663
+CPU_PERIOD index=8 runtime=2016922
+CPU_PERIOD index=9 runtime=2009366
+CPU_PERIOD index=10 runtime=2007397
+CPU_PERIOD index=11 runtime=2009663
+CPU_TRACE quota=2 periods=12 tail=92764
+CPU_RESULT ticks=240 iterations=80290000 ratio_bp=656 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=24995822 peak=817197 ratio=6.10%
+  Overshoot by period (index 0 onward): 817197 2492 5817 10337 10464 6232 8559 8996 11202 6645 10526 5963; final partial period: 0
+Trial 2 PASS: runtime=24996595 peak=841444 ratio=6.62%
+  Overshoot by period (index 0 onward): 841444 3769 6944 10276 11718 9123 3312 4709 5476 4570 4713 7746; final partial period: 0
+Trial 3 PASS: runtime=24809848 peak=661506 ratio=6.62%
+  Overshoot by period (index 0 onward): 661506 3958 3965 7408 8090 4652 7720 4756 8575 6306 7857 5042; final partial period: 0
+Trial 4 PASS: runtime=25021751 peak=864565 ratio=7.76%
+  Overshoot by period (index 0 onward): 864565 7074 3614 3150 8621 7567 7466 6557 5808 9681 3408 6402; final partial period: 0
+Trial 5 PASS: runtime=25028039 peak=850456 ratio=6.56%
+  Overshoot by period (index 0 onward): 850456 5954 2568 7094 6609 4482 10101 4663 16922 9366 7397 9663; final partial period: 0
+2/20 workers=1  5/5 PASS  runtime=24809848..25028039  ratio=6.10..7.76%  peak=864565
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-bnh1fdmy/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 2
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2745390000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2508172
+CPU_PERIOD index=1 runtime=3997165
+CPU_PERIOD index=2 runtime=2012825
+CPU_PERIOD index=3 runtime=3010372
+CPU_PERIOD index=4 runtime=3008945
+CPU_PERIOD index=5 runtime=2005830
+CPU_PERIOD index=6 runtime=2009666
+CPU_PERIOD index=7 runtime=2010526
+CPU_PERIOD index=8 runtime=2011744
+CPU_PERIOD index=9 runtime=2004125
+CPU_PERIOD index=10 runtime=3014906
+CPU_PERIOD index=11 runtime=3011627
+CPU_TRACE quota=2 periods=12 tail=154730
+CPU_RESULT ticks=239 iterations=90265000 ratio_bp=328 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=3507156
+CPU_PERIOD index=1 runtime=3009121
+CPU_PERIOD index=2 runtime=2007605
+CPU_PERIOD index=3 runtime=2012719
+CPU_PERIOD index=4 runtime=3012488
+CPU_PERIOD index=5 runtime=3010883
+CPU_PERIOD index=6 runtime=3012870
+CPU_PERIOD index=7 runtime=2006171
+CPU_PERIOD index=8 runtime=2010236
+CPU_PERIOD index=9 runtime=2005973
+CPU_PERIOD index=10 runtime=2010223
+CPU_PERIOD index=11 runtime=2014454
+CPU_TRACE quota=2 periods=12 tail=145728
+CPU_RESULT ticks=239 iterations=83400000 ratio_bp=303 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3713322
+CPU_PERIOD index=1 runtime=2004496
+CPU_PERIOD index=2 runtime=2010117
+CPU_PERIOD index=3 runtime=3010945
+CPU_PERIOD index=4 runtime=2011686
+CPU_PERIOD index=5 runtime=2006636
+CPU_PERIOD index=6 runtime=2013098
+CPU_PERIOD index=7 runtime=2005674
+CPU_PERIOD index=8 runtime=2007569
+CPU_PERIOD index=9 runtime=3011079
+CPU_PERIOD index=10 runtime=3018030
+CPU_PERIOD index=11 runtime=3011331
+CPU_TRACE quota=2 periods=12 tail=143971
+CPU_RESULT ticks=239 iterations=81000000 ratio_bp=295 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3740914
+CPU_PERIOD index=1 runtime=3006551
+CPU_PERIOD index=2 runtime=3007804
+CPU_PERIOD index=3 runtime=3009462
+CPU_PERIOD index=4 runtime=3014758
+CPU_PERIOD index=5 runtime=2011850
+CPU_PERIOD index=6 runtime=2013043
+CPU_PERIOD index=7 runtime=2009144
+CPU_PERIOD index=8 runtime=2012810
+CPU_PERIOD index=9 runtime=2006261
+CPU_PERIOD index=10 runtime=3007895
+CPU_PERIOD index=11 runtime=3008765
+CPU_TRACE quota=2 periods=12 tail=203714
+CPU_RESULT ticks=238 iterations=106460000 ratio_bp=387 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3879387
+CPU_PERIOD index=1 runtime=3012914
+CPU_PERIOD index=2 runtime=3013597
+CPU_PERIOD index=3 runtime=3011546
+CPU_PERIOD index=4 runtime=3015064
+CPU_PERIOD index=5 runtime=2014643
+CPU_PERIOD index=6 runtime=2006843
+CPU_PERIOD index=7 runtime=2011517
+CPU_PERIOD index=8 runtime=2011040
+CPU_PERIOD index=9 runtime=3017545
+CPU_PERIOD index=10 runtime=3012691
+CPU_PERIOD index=11 runtime=3018605
+CPU_TRACE quota=2 periods=12 tail=149338
+CPU_RESULT ticks=239 iterations=90425000 ratio_bp=329 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=30760633 peak=1997165 ratio=3.28%
+  Overshoot by period (index 0 onward): 508172 1997165 12825 1010372 1008945 5830 9666 10526 11744 4125 1014906 1011627; final partial period: 0
+Trial 2 PASS: runtime=29765627 peak=1507156 ratio=3.03%
+  Overshoot by period (index 0 onward): 1507156 1009121 7605 12719 1012488 1010883 1012870 6171 10236 5973 10223 14454; final partial period: 0
+Trial 3 PASS: runtime=29967954 peak=1713322 ratio=2.95%
+  Overshoot by period (index 0 onward): 1713322 4496 10117 1010945 11686 6636 13098 5674 7569 1011079 1018030 1011331; final partial period: 0
+Trial 4 PASS: runtime=32052971 peak=1740914 ratio=3.87%
+  Overshoot by period (index 0 onward): 1740914 1006551 1007804 1009462 1014758 11850 13043 9144 12810 6261 1007895 1008765; final partial period: 0
+Trial 5 PASS: runtime=33174730 peak=1879387 ratio=3.29%
+  Overshoot by period (index 0 onward): 1879387 1012914 1013597 1011546 1015064 14643 6843 11517 11040 1017545 1012691 1018605; final partial period: 0
+2/20 workers=2  5/5 PASS  runtime=29765627..33174730  ratio=2.95..3.87%  peak=1997165
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-belv52s8/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 3
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 3
+CPU_CONFIG quota=2 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=3767540000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=3397773
+CPU_PERIOD index=1 runtime=4993867
+CPU_PERIOD index=2 runtime=3016949
+CPU_PERIOD index=3 runtime=4015900
+CPU_PERIOD index=4 runtime=4018347
+CPU_PERIOD index=5 runtime=4015677
+CPU_PERIOD index=6 runtime=4014948
+CPU_PERIOD index=7 runtime=3012861
+CPU_PERIOD index=8 runtime=3020347
+CPU_PERIOD index=9 runtime=3009919
+CPU_PERIOD index=10 runtime=4015207
+CPU_PERIOD index=11 runtime=4026020
+CPU_TRACE quota=2 periods=12 tail=223640
+CPU_RESULT ticks=239 iterations=149300000 ratio_bp=396 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=4613231
+CPU_PERIOD index=1 runtime=4024945
+CPU_PERIOD index=2 runtime=3012553
+CPU_PERIOD index=3 runtime=4026934
+CPU_PERIOD index=4 runtime=3018839
+CPU_PERIOD index=5 runtime=3019809
+CPU_PERIOD index=6 runtime=3040833
+CPU_PERIOD index=7 runtime=3020422
+CPU_PERIOD index=8 runtime=3026043
+CPU_PERIOD index=9 runtime=3026166
+CPU_PERIOD index=10 runtime=4009815
+CPU_PERIOD index=11 runtime=4016337
+CPU_TRACE quota=2 periods=12 tail=255615
+CPU_RESULT ticks=239 iterations=123725000 ratio_bp=328 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3555233
+CPU_PERIOD index=1 runtime=3017715
+CPU_PERIOD index=2 runtime=4017713
+CPU_PERIOD index=3 runtime=4013164
+CPU_PERIOD index=4 runtime=4018740
+CPU_PERIOD index=5 runtime=3013265
+CPU_PERIOD index=6 runtime=4016352
+CPU_PERIOD index=7 runtime=3017521
+CPU_PERIOD index=8 runtime=3021971
+CPU_PERIOD index=9 runtime=4019845
+CPU_PERIOD index=10 runtime=4026010
+CPU_PERIOD index=11 runtime=4020144
+CPU_TRACE quota=2 periods=12 tail=260645
+CPU_RESULT ticks=239 iterations=125835000 ratio_bp=333 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=4536876
+CPU_PERIOD index=1 runtime=4009101
+CPU_PERIOD index=2 runtime=4006535
+CPU_PERIOD index=3 runtime=3039881
+CPU_PERIOD index=4 runtime=3025506
+CPU_PERIOD index=5 runtime=3021619
+CPU_PERIOD index=6 runtime=3016814
+CPU_PERIOD index=7 runtime=3019702
+CPU_PERIOD index=8 runtime=3017734
+CPU_PERIOD index=9 runtime=3020067
+CPU_PERIOD index=10 runtime=3028358
+CPU_PERIOD index=11 runtime=4013004
+CPU_TRACE quota=2 periods=12 tail=210816
+CPU_RESULT ticks=239 iterations=115175000 ratio_bp=305 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3631453
+CPU_PERIOD index=1 runtime=3012779
+CPU_PERIOD index=2 runtime=3013388
+CPU_PERIOD index=3 runtime=4002819
+CPU_PERIOD index=4 runtime=4017139
+CPU_PERIOD index=5 runtime=4012165
+CPU_PERIOD index=6 runtime=4022648
+CPU_PERIOD index=7 runtime=3021249
+CPU_PERIOD index=8 runtime=3020773
+CPU_PERIOD index=9 runtime=3017389
+CPU_PERIOD index=10 runtime=4020415
+CPU_PERIOD index=11 runtime=4023983
+CPU_TRACE quota=2 periods=12 tail=240016
+CPU_RESULT ticks=239 iterations=115180000 ratio_bp=305 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=44781455 peak=2993867 ratio=3.96%
+  Overshoot by period (index 0 onward): 1397773 2993867 1016949 2015900 2018347 2015677 2014948 1012861 1020347 1009919 2015207 2026020; final partial period: 0
+Trial 2 PASS: runtime=42111542 peak=2613231 ratio=3.28%
+  Overshoot by period (index 0 onward): 2613231 2024945 1012553 2026934 1018839 1019809 1040833 1020422 1026043 1026166 2009815 2016337; final partial period: 0
+Trial 3 PASS: runtime=44018318 peak=2026010 ratio=3.33%
+  Overshoot by period (index 0 onward): 1555233 1017715 2017713 2013164 2018740 1013265 2016352 1017521 1021971 2019845 2026010 2020144; final partial period: 0
+Trial 4 PASS: runtime=40966013 peak=2536876 ratio=3.05%
+  Overshoot by period (index 0 onward): 2536876 2009101 2006535 1039881 1025506 1021619 1016814 1019702 1017734 1020067 1028358 2013004; final partial period: 0
+Trial 5 PASS: runtime=43056216 peak=2023983 ratio=3.05%
+  Overshoot by period (index 0 onward): 1631453 1012779 1013388 2002819 2017139 2012165 2022648 1021249 1020773 1017389 2020415 2023983; final partial period: 0
+2/20 workers=3  5/5 PASS  runtime=40966013..44781455  ratio=3.05..3.96%  peak=2993867
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-xamy9292/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 1
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 5 1
+CPU_CONFIG quota=5 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1045515000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=5306863
+CPU_PERIOD index=1 runtime=5000858
+CPU_PERIOD index=2 runtime=5004564
+CPU_PERIOD index=3 runtime=5016201
+CPU_PERIOD index=4 runtime=5013470
+CPU_PERIOD index=5 runtime=5014350
+CPU_PERIOD index=6 runtime=5019421
+CPU_PERIOD index=7 runtime=5011324
+CPU_PERIOD index=8 runtime=5008929
+CPU_PERIOD index=9 runtime=5016613
+CPU_PERIOD index=10 runtime=5018446
+CPU_TRACE quota=5 periods=11 tail=3037855
+CPU_RESULT ticks=222 iterations=272045000 ratio_bp=2602 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=5627305
+CPU_PERIOD index=1 runtime=5015180
+CPU_PERIOD index=2 runtime=5011700
+CPU_PERIOD index=3 runtime=5014591
+CPU_PERIOD index=4 runtime=5009498
+CPU_PERIOD index=5 runtime=5011620
+CPU_PERIOD index=6 runtime=5015488
+CPU_PERIOD index=7 runtime=5006967
+CPU_PERIOD index=8 runtime=5012736
+CPU_PERIOD index=9 runtime=5013488
+CPU_PERIOD index=10 runtime=5008895
+CPU_TRACE quota=5 periods=11 tail=2393253
+CPU_RESULT ticks=222 iterations=223195000 ratio_bp=2134 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=5564581
+CPU_PERIOD index=1 runtime=5017676
+CPU_PERIOD index=2 runtime=5020689
+CPU_PERIOD index=3 runtime=5018180
+CPU_PERIOD index=4 runtime=5012172
+CPU_PERIOD index=5 runtime=5006130
+CPU_PERIOD index=6 runtime=5006903
+CPU_PERIOD index=7 runtime=5021305
+CPU_PERIOD index=8 runtime=5017571
+CPU_PERIOD index=9 runtime=5013802
+CPU_PERIOD index=10 runtime=5021862
+CPU_TRACE quota=5 periods=11 tail=3027281
+CPU_RESULT ticks=222 iterations=271475000 ratio_bp=2596 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=5660986
+CPU_PERIOD index=1 runtime=5025289
+CPU_PERIOD index=2 runtime=5016827
+CPU_PERIOD index=3 runtime=5016874
+CPU_PERIOD index=4 runtime=5007339
+CPU_PERIOD index=5 runtime=5008746
+CPU_PERIOD index=6 runtime=5005208
+CPU_PERIOD index=7 runtime=5016426
+CPU_PERIOD index=8 runtime=5017817
+CPU_PERIOD index=9 runtime=5013518
+CPU_PERIOD index=10 runtime=5013345
+CPU_TRACE quota=5 periods=11 tail=3062513
+CPU_RESULT ticks=222 iterations=224630000 ratio_bp=2148 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=5789788
+CPU_PERIOD index=1 runtime=5011579
+CPU_PERIOD index=2 runtime=5012840
+CPU_PERIOD index=3 runtime=5011787
+CPU_PERIOD index=4 runtime=5014469
+CPU_PERIOD index=5 runtime=5012070
+CPU_PERIOD index=6 runtime=5012280
+CPU_PERIOD index=7 runtime=5005765
+CPU_PERIOD index=8 runtime=5011791
+CPU_PERIOD index=9 runtime=5012203
+CPU_PERIOD index=10 runtime=5012641
+CPU_TRACE quota=5 periods=11 tail=3036858
+CPU_RESULT ticks=222 iterations=304700000 ratio_bp=2914 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=58468894 peak=306863 ratio=26.02%
+  Overshoot by period (index 0 onward): 306863 858 4564 16201 13470 14350 19421 11324 8929 16613 18446; final partial period: 0
+Trial 2 PASS: runtime=58140721 peak=627305 ratio=21.34%
+  Overshoot by period (index 0 onward): 627305 15180 11700 14591 9498 11620 15488 6967 12736 13488 8895; final partial period: 0
+Trial 3 PASS: runtime=58748152 peak=564581 ratio=25.96%
+  Overshoot by period (index 0 onward): 564581 17676 20689 18180 12172 6130 6903 21305 17571 13802 21862; final partial period: 0
+Trial 4 PASS: runtime=58864888 peak=660986 ratio=21.48%
+  Overshoot by period (index 0 onward): 660986 25289 16827 16874 7339 8746 5208 16426 17817 13518 13345; final partial period: 0
+Trial 5 PASS: runtime=58944071 peak=789788 ratio=29.14%
+  Overshoot by period (index 0 onward): 789788 11579 12840 11787 14469 12070 12280 5765 11791 12203 12641; final partial period: 0
+5/20 workers=1  5/5 PASS  runtime=58140721..58944071  ratio=21.34..29.14%  peak=789788
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-rhyw8cxg/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 2
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 5 2
+CPU_CONFIG quota=5 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2792095000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6544494
+CPU_PERIOD index=1 runtime=6001547
+CPU_PERIOD index=2 runtime=6009931
+CPU_PERIOD index=3 runtime=6015336
+CPU_PERIOD index=4 runtime=6014456
+CPU_PERIOD index=5 runtime=6017072
+CPU_PERIOD index=6 runtime=6006543
+CPU_PERIOD index=7 runtime=6019262
+CPU_PERIOD index=8 runtime=6005825
+CPU_PERIOD index=9 runtime=6010087
+CPU_PERIOD index=10 runtime=6006468
+CPU_PERIOD index=11 runtime=5630351
+CPU_TRACE quota=5 periods=12 tail=150402
+CPU_RESULT ticks=239 iterations=345985000 ratio_bp=1239 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=6563619
+CPU_PERIOD index=1 runtime=6013917
+CPU_PERIOD index=2 runtime=6006244
+CPU_PERIOD index=3 runtime=6012116
+CPU_PERIOD index=4 runtime=6023112
+CPU_PERIOD index=5 runtime=6016078
+CPU_PERIOD index=6 runtime=6016879
+CPU_PERIOD index=7 runtime=6012506
+CPU_PERIOD index=8 runtime=6014917
+CPU_PERIOD index=9 runtime=6006895
+CPU_PERIOD index=10 runtime=6006810
+CPU_PERIOD index=11 runtime=5127158
+CPU_TRACE quota=5 periods=12 tail=201311
+CPU_RESULT ticks=239 iterations=338050000 ratio_bp=1210 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=6690290
+CPU_PERIOD index=1 runtime=6012890
+CPU_PERIOD index=2 runtime=6015328
+CPU_PERIOD index=3 runtime=6010963
+CPU_PERIOD index=4 runtime=6012222
+CPU_PERIOD index=5 runtime=6001755
+CPU_PERIOD index=6 runtime=6014380
+CPU_PERIOD index=7 runtime=6014274
+CPU_PERIOD index=8 runtime=6007054
+CPU_PERIOD index=9 runtime=6018662
+CPU_PERIOD index=10 runtime=6014708
+CPU_PERIOD index=11 runtime=5634874
+CPU_TRACE quota=5 periods=12 tail=146028
+CPU_RESULT ticks=239 iterations=326120000 ratio_bp=1168 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=6781422
+CPU_PERIOD index=1 runtime=6014215
+CPU_PERIOD index=2 runtime=6010470
+CPU_PERIOD index=3 runtime=6022378
+CPU_PERIOD index=4 runtime=6012989
+CPU_PERIOD index=5 runtime=6014744
+CPU_PERIOD index=6 runtime=6012536
+CPU_PERIOD index=7 runtime=6020504
+CPU_PERIOD index=8 runtime=6024652
+CPU_PERIOD index=9 runtime=6015535
+CPU_PERIOD index=10 runtime=6010826
+CPU_PERIOD index=11 runtime=6019067
+CPU_TRACE quota=5 periods=12 tail=175984
+CPU_RESULT ticks=239 iterations=325225000 ratio_bp=1164 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6771764
+CPU_PERIOD index=1 runtime=6022910
+CPU_PERIOD index=2 runtime=6009868
+CPU_PERIOD index=3 runtime=6015998
+CPU_PERIOD index=4 runtime=6016929
+CPU_PERIOD index=5 runtime=6018982
+CPU_PERIOD index=6 runtime=6013480
+CPU_PERIOD index=7 runtime=6019408
+CPU_PERIOD index=8 runtime=6011850
+CPU_PERIOD index=9 runtime=6025441
+CPU_PERIOD index=10 runtime=6020271
+CPU_TRACE quota=5 periods=11 tail=3909780
+CPU_RESULT ticks=222 iterations=306765000 ratio_bp=1098 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=72431774 peak=1544494 ratio=12.39%
+  Overshoot by period (index 0 onward): 1544494 1001547 1009931 1015336 1014456 1017072 1006543 1019262 1005825 1010087 1006468 630351; final partial period: 0
+Trial 2 PASS: runtime=72021562 peak=1563619 ratio=12.10%
+  Overshoot by period (index 0 onward): 1563619 1013917 1006244 1012116 1023112 1016078 1016879 1012506 1014917 1006895 1006810 127158; final partial period: 0
+Trial 3 PASS: runtime=72593428 peak=1690290 ratio=11.68%
+  Overshoot by period (index 0 onward): 1690290 1012890 1015328 1010963 1012222 1001755 1014380 1014274 1007054 1018662 1014708 634874; final partial period: 0
+Trial 4 PASS: runtime=73135322 peak=1781422 ratio=11.64%
+  Overshoot by period (index 0 onward): 1781422 1014215 1010470 1022378 1012989 1014744 1012536 1020504 1024652 1015535 1010826 1019067; final partial period: 0
+Trial 5 PASS: runtime=70856681 peak=1771764 ratio=10.98%
+  Overshoot by period (index 0 onward): 1771764 1022910 1009868 1015998 1016929 1018982 1013480 1019408 1011850 1025441 1020271; final partial period: 0
+5/20 workers=2  5/5 PASS  runtime=70856681..73135322  ratio=10.98..12.39%  peak=1781422
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-oztl7dzx/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 3
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 5 3
+CPU_CONFIG quota=5 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=3694490000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6505418
+CPU_PERIOD index=1 runtime=6003166
+CPU_PERIOD index=2 runtime=6018971
+CPU_PERIOD index=3 runtime=6017385
+CPU_PERIOD index=4 runtime=7019870
+CPU_PERIOD index=5 runtime=7026200
+CPU_PERIOD index=6 runtime=6027786
+CPU_PERIOD index=7 runtime=6020013
+CPU_PERIOD index=8 runtime=6016342
+CPU_PERIOD index=9 runtime=6014808
+CPU_PERIOD index=10 runtime=6013563
+CPU_PERIOD index=11 runtime=7027206
+CPU_TRACE quota=5 periods=12 tail=310109
+CPU_RESULT ticks=239 iterations=285055000 ratio_bp=771 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=7476145
+CPU_PERIOD index=1 runtime=7010971
+CPU_PERIOD index=2 runtime=7008036
+CPU_PERIOD index=3 runtime=6019490
+CPU_PERIOD index=4 runtime=7013931
+CPU_PERIOD index=5 runtime=7021699
+CPU_PERIOD index=6 runtime=7027398
+CPU_PERIOD index=7 runtime=7026999
+CPU_PERIOD index=8 runtime=7018488
+CPU_PERIOD index=9 runtime=6024735
+CPU_PERIOD index=10 runtime=6024889
+CPU_PERIOD index=11 runtime=7021792
+CPU_TRACE quota=5 periods=12 tail=258861
+CPU_RESULT ticks=239 iterations=325060000 ratio_bp=879 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=6488815
+CPU_PERIOD index=1 runtime=6013604
+CPU_PERIOD index=2 runtime=7007446
+CPU_PERIOD index=3 runtime=6013629
+CPU_PERIOD index=4 runtime=7015704
+CPU_PERIOD index=5 runtime=7024304
+CPU_PERIOD index=6 runtime=6018727
+CPU_PERIOD index=7 runtime=6035237
+CPU_PERIOD index=8 runtime=6023491
+CPU_PERIOD index=9 runtime=7003744
+CPU_PERIOD index=10 runtime=6018138
+CPU_PERIOD index=11 runtime=7031374
+CPU_TRACE quota=5 periods=12 tail=212910
+CPU_RESULT ticks=239 iterations=300250000 ratio_bp=812 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=7617403
+CPU_PERIOD index=1 runtime=6023097
+CPU_PERIOD index=2 runtime=8001804
+CPU_PERIOD index=3 runtime=7018028
+CPU_PERIOD index=4 runtime=7011956
+CPU_PERIOD index=5 runtime=7009547
+CPU_PERIOD index=6 runtime=7005018
+CPU_PERIOD index=7 runtime=7023343
+CPU_PERIOD index=8 runtime=6013898
+CPU_PERIOD index=9 runtime=6010884
+CPU_PERIOD index=10 runtime=7031309
+CPU_PERIOD index=11 runtime=6014709
+CPU_TRACE quota=5 periods=12 tail=243395
+CPU_RESULT ticks=239 iterations=331600000 ratio_bp=897 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6681011
+CPU_PERIOD index=1 runtime=7012024
+CPU_PERIOD index=2 runtime=7021550
+CPU_PERIOD index=3 runtime=7017233
+CPU_PERIOD index=4 runtime=6014805
+CPU_PERIOD index=5 runtime=6026151
+CPU_PERIOD index=6 runtime=7035428
+CPU_PERIOD index=7 runtime=6016393
+CPU_PERIOD index=8 runtime=7007315
+CPU_PERIOD index=9 runtime=7026372
+CPU_PERIOD index=10 runtime=7024908
+CPU_PERIOD index=11 runtime=7025358
+CPU_TRACE quota=5 periods=12 tail=215943
+CPU_RESULT ticks=239 iterations=322300000 ratio_bp=872 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=76020837 peak=2027206 ratio=7.71%
+  Overshoot by period (index 0 onward): 1505418 1003166 1018971 1017385 2019870 2026200 1027786 1020013 1016342 1014808 1013563 2027206; final partial period: 0
+Trial 2 PASS: runtime=81953434 peak=2476145 ratio=8.79%
+  Overshoot by period (index 0 onward): 2476145 2010971 2008036 1019490 2013931 2021699 2027398 2026999 2018488 1024735 1024889 2021792; final partial period: 0
+Trial 3 PASS: runtime=77907123 peak=2031374 ratio=8.12%
+  Overshoot by period (index 0 onward): 1488815 1013604 2007446 1013629 2015704 2024304 1018727 1035237 1023491 2003744 1018138 2031374; final partial period: 0
+Trial 4 PASS: runtime=82024391 peak=3001804 ratio=8.97%
+  Overshoot by period (index 0 onward): 2617403 1023097 3001804 2018028 2011956 2009547 2005018 2023343 1013898 1010884 2031309 1014709; final partial period: 0
+Trial 5 PASS: runtime=81124491 peak=2035428 ratio=8.72%
+  Overshoot by period (index 0 onward): 1681011 2012024 2021550 2017233 1014805 1026151 2035428 1016393 2007315 2026372 2024908 2025358; final partial period: 0
+5/20 workers=3  5/5 PASS  runtime=76020837..82024391  ratio=7.71..8.97%  peak=3001804
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-wfmva1qn/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 1
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 10 1
+CPU_CONFIG quota=10 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1093060000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=10025609
+CPU_PERIOD index=1 runtime=10017147
+CPU_PERIOD index=2 runtime=10025173
+CPU_PERIOD index=3 runtime=10028328
+CPU_PERIOD index=4 runtime=10021424
+CPU_PERIOD index=5 runtime=10019287
+CPU_PERIOD index=6 runtime=10021306
+CPU_PERIOD index=7 runtime=10019388
+CPU_PERIOD index=8 runtime=10018073
+CPU_PERIOD index=9 runtime=10030583
+CPU_PERIOD index=10 runtime=10028114
+CPU_TRACE quota=10 periods=11 tail=2033835
+CPU_RESULT ticks=222 iterations=574885000 ratio_bp=5259 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=10622860
+CPU_PERIOD index=1 runtime=10045117
+CPU_PERIOD index=2 runtime=10009244
+CPU_PERIOD index=3 runtime=10006872
+CPU_PERIOD index=4 runtime=10027590
+CPU_PERIOD index=5 runtime=10030587
+CPU_PERIOD index=6 runtime=10028262
+CPU_PERIOD index=7 runtime=10027459
+CPU_PERIOD index=8 runtime=10028479
+CPU_PERIOD index=9 runtime=10026280
+CPU_PERIOD index=10 runtime=10026599
+CPU_TRACE quota=10 periods=11 tail=2187721
+CPU_RESULT ticks=222 iterations=605300000 ratio_bp=5537 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10338975
+CPU_PERIOD index=1 runtime=10026349
+CPU_PERIOD index=2 runtime=10031324
+CPU_PERIOD index=3 runtime=10018521
+CPU_PERIOD index=4 runtime=10025136
+CPU_PERIOD index=5 runtime=10023337
+CPU_PERIOD index=6 runtime=10026708
+CPU_PERIOD index=7 runtime=10019586
+CPU_PERIOD index=8 runtime=10026723
+CPU_PERIOD index=9 runtime=10007195
+CPU_PERIOD index=10 runtime=10006178
+CPU_TRACE quota=10 periods=11 tail=2552943
+CPU_RESULT ticks=222 iterations=558565000 ratio_bp=5110 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10967327
+CPU_PERIOD index=1 runtime=10027812
+CPU_PERIOD index=2 runtime=10032134
+CPU_PERIOD index=3 runtime=10014840
+CPU_PERIOD index=4 runtime=10021310
+CPU_PERIOD index=5 runtime=10033387
+CPU_PERIOD index=6 runtime=10036686
+CPU_PERIOD index=7 runtime=10030050
+CPU_PERIOD index=8 runtime=10030985
+CPU_PERIOD index=9 runtime=10021436
+CPU_PERIOD index=10 runtime=10022946
+CPU_TRACE quota=10 periods=11 tail=2097454
+CPU_RESULT ticks=222 iterations=523845000 ratio_bp=4792 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=10562574
+CPU_PERIOD index=1 runtime=10025606
+CPU_PERIOD index=2 runtime=10022261
+CPU_PERIOD index=3 runtime=10016043
+CPU_PERIOD index=4 runtime=10027102
+CPU_PERIOD index=5 runtime=10026875
+CPU_PERIOD index=6 runtime=10018689
+CPU_PERIOD index=7 runtime=10019121
+CPU_PERIOD index=8 runtime=10017725
+CPU_PERIOD index=9 runtime=10013502
+CPU_PERIOD index=10 runtime=10022382
+CPU_TRACE quota=10 periods=11 tail=2634144
+CPU_RESULT ticks=222 iterations=498055000 ratio_bp=4556 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=112288267 peak=30583 ratio=52.59%
+  Overshoot by period (index 0 onward): 25609 17147 25173 28328 21424 19287 21306 19388 18073 30583 28114; final partial period: 0
+Trial 2 PASS: runtime=113067070 peak=622860 ratio=55.37%
+  Overshoot by period (index 0 onward): 622860 45117 9244 6872 27590 30587 28262 27459 28479 26280 26599; final partial period: 0
+Trial 3 PASS: runtime=113102975 peak=338975 ratio=51.10%
+  Overshoot by period (index 0 onward): 338975 26349 31324 18521 25136 23337 26708 19586 26723 7195 6178; final partial period: 0
+Trial 4 PASS: runtime=113336367 peak=967327 ratio=47.92%
+  Overshoot by period (index 0 onward): 967327 27812 32134 14840 21310 33387 36686 30050 30985 21436 22946; final partial period: 0
+Trial 5 PASS: runtime=113406024 peak=562574 ratio=45.56%
+  Overshoot by period (index 0 onward): 562574 25606 22261 16043 27102 26875 18689 19121 17725 13502 22382; final partial period: 0
+10/20 workers=1  5/5 PASS  runtime=112288267..113406024  ratio=45.56..55.37%  peak=967327
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-86ratmxp/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 2
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 10 2
+CPU_CONFIG quota=10 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2676380000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=10632100
+CPU_PERIOD index=1 runtime=10008916
+CPU_PERIOD index=2 runtime=10025720
+CPU_PERIOD index=3 runtime=11029434
+CPU_PERIOD index=4 runtime=11027340
+CPU_PERIOD index=5 runtime=10028319
+CPU_PERIOD index=6 runtime=10027750
+CPU_PERIOD index=7 runtime=11021637
+CPU_PERIOD index=8 runtime=10015593
+CPU_PERIOD index=9 runtime=10015812
+CPU_PERIOD index=10 runtime=10014398
+CPU_TRACE quota=10 periods=11 tail=5507800
+CPU_RESULT ticks=222 iterations=621910000 ratio_bp=2323 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=11561232
+CPU_PERIOD index=1 runtime=10013026
+CPU_PERIOD index=2 runtime=10017092
+CPU_PERIOD index=3 runtime=10001413
+CPU_PERIOD index=4 runtime=11025742
+CPU_PERIOD index=5 runtime=11028680
+CPU_PERIOD index=6 runtime=11026836
+CPU_PERIOD index=7 runtime=11019174
+CPU_PERIOD index=8 runtime=11021289
+CPU_PERIOD index=9 runtime=11027198
+CPU_PERIOD index=10 runtime=11019687
+CPU_TRACE quota=10 periods=11 tail=4084113
+CPU_RESULT ticks=222 iterations=629270000 ratio_bp=2351 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10375631
+CPU_PERIOD index=1 runtime=10024836
+CPU_PERIOD index=2 runtime=10023598
+CPU_PERIOD index=3 runtime=10016947
+CPU_PERIOD index=4 runtime=10015870
+CPU_PERIOD index=5 runtime=10010582
+CPU_PERIOD index=6 runtime=10013040
+CPU_PERIOD index=7 runtime=11028672
+CPU_PERIOD index=8 runtime=10032349
+CPU_PERIOD index=9 runtime=10024022
+CPU_PERIOD index=10 runtime=11023201
+CPU_TRACE quota=10 periods=11 tail=4612301
+CPU_RESULT ticks=222 iterations=606570000 ratio_bp=2266 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10138172
+CPU_PERIOD index=1 runtime=10010798
+CPU_PERIOD index=2 runtime=10023816
+CPU_PERIOD index=3 runtime=10030383
+CPU_PERIOD index=4 runtime=10047843
+CPU_PERIOD index=5 runtime=11017974
+CPU_PERIOD index=6 runtime=11025093
+CPU_PERIOD index=7 runtime=11027097
+CPU_PERIOD index=8 runtime=11044410
+CPU_PERIOD index=9 runtime=11043513
+CPU_PERIOD index=10 runtime=10022514
+CPU_TRACE quota=10 periods=11 tail=5424778
+CPU_RESULT ticks=222 iterations=598355000 ratio_bp=2235 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=11938658
+CPU_PERIOD index=1 runtime=11021269
+CPU_PERIOD index=2 runtime=10017626
+CPU_PERIOD index=3 runtime=10014511
+CPU_PERIOD index=4 runtime=11019498
+CPU_PERIOD index=5 runtime=11011103
+CPU_PERIOD index=6 runtime=10004630
+CPU_PERIOD index=7 runtime=10014733
+CPU_PERIOD index=8 runtime=10013604
+CPU_PERIOD index=9 runtime=10011643
+CPU_PERIOD index=10 runtime=11025244
+CPU_TRACE quota=10 periods=11 tail=4388054
+CPU_RESULT ticks=222 iterations=627595000 ratio_bp=2344 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=119354819 peak=1029434 ratio=23.23%
+  Overshoot by period (index 0 onward): 632100 8916 25720 1029434 1027340 28319 27750 1021637 15593 15812 14398; final partial period: 0
+Trial 2 PASS: runtime=122845482 peak=1561232 ratio=23.51%
+  Overshoot by period (index 0 onward): 1561232 13026 17092 1413 1025742 1028680 1026836 1019174 1021289 1027198 1019687; final partial period: 0
+Trial 3 PASS: runtime=117201049 peak=1028672 ratio=22.66%
+  Overshoot by period (index 0 onward): 375631 24836 23598 16947 15870 10582 13040 1028672 32349 24022 1023201; final partial period: 0
+Trial 4 PASS: runtime=120856391 peak=1044410 ratio=22.35%
+  Overshoot by period (index 0 onward): 138172 10798 23816 30383 47843 1017974 1025093 1027097 1044410 1043513 22514; final partial period: 0
+Trial 5 PASS: runtime=120480573 peak=1938658 ratio=23.44%
+  Overshoot by period (index 0 onward): 1938658 1021269 17626 14511 1019498 1011103 4630 14733 13604 11643 1025244; final partial period: 0
+10/20 workers=2  5/5 PASS  runtime=117201049..122845482  ratio=22.35..23.51%  peak=1938658
+
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/cpu-overshoot-xc45krb3/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 3
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 10 3
+CPU_CONFIG quota=10 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=3734300000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=12653728
+CPU_PERIOD index=1 runtime=12016006
+CPU_PERIOD index=2 runtime=12034508
+CPU_PERIOD index=3 runtime=12027202
+CPU_PERIOD index=4 runtime=12029973
+CPU_PERIOD index=5 runtime=12039999
+CPU_PERIOD index=6 runtime=12032248
+CPU_PERIOD index=7 runtime=12042598
+CPU_PERIOD index=8 runtime=12026086
+CPU_PERIOD index=9 runtime=12024346
+CPU_PERIOD index=10 runtime=12039181
+CPU_TRACE quota=10 periods=11 tail=6727146
+CPU_RESULT ticks=222 iterations=649510000 ratio_bp=1739 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=12271661
+CPU_PERIOD index=1 runtime=12036441
+CPU_PERIOD index=2 runtime=12034210
+CPU_PERIOD index=3 runtime=12026748
+CPU_PERIOD index=4 runtime=12048079
+CPU_PERIOD index=5 runtime=12019414
+CPU_PERIOD index=6 runtime=12026195
+CPU_PERIOD index=7 runtime=12050080
+CPU_PERIOD index=8 runtime=12022375
+CPU_PERIOD index=9 runtime=12039829
+CPU_PERIOD index=10 runtime=12030161
+CPU_TRACE quota=10 periods=11 tail=8724538
+CPU_RESULT ticks=222 iterations=654740000 ratio_bp=1753 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=12615463
+CPU_PERIOD index=1 runtime=12040027
+CPU_PERIOD index=2 runtime=12017311
+CPU_PERIOD index=3 runtime=12031028
+CPU_PERIOD index=4 runtime=12023943
+CPU_PERIOD index=5 runtime=12024556
+CPU_PERIOD index=6 runtime=12038248
+CPU_PERIOD index=7 runtime=12054626
+CPU_PERIOD index=8 runtime=12033025
+CPU_PERIOD index=9 runtime=12036946
+CPU_PERIOD index=10 runtime=12017661
+CPU_TRACE quota=10 periods=11 tail=6726040
+CPU_RESULT ticks=222 iterations=644935000 ratio_bp=1727 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=12212150
+CPU_PERIOD index=1 runtime=12007307
+CPU_PERIOD index=2 runtime=12029483
+CPU_PERIOD index=3 runtime=12039203
+CPU_PERIOD index=4 runtime=12026345
+CPU_PERIOD index=5 runtime=12012678
+CPU_PERIOD index=6 runtime=12028495
+CPU_PERIOD index=7 runtime=12037515
+CPU_PERIOD index=8 runtime=12038211
+CPU_PERIOD index=9 runtime=12036046
+CPU_PERIOD index=10 runtime=12023480
+CPU_TRACE quota=10 periods=11 tail=7709937
+CPU_RESULT ticks=222 iterations=676230000 ratio_bp=1810 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=12770154
+CPU_PERIOD index=1 runtime=12037419
+CPU_PERIOD index=2 runtime=12035662
+CPU_PERIOD index=3 runtime=12050140
+CPU_PERIOD index=4 runtime=12021175
+CPU_PERIOD index=5 runtime=12043124
+CPU_PERIOD index=6 runtime=12039741
+CPU_PERIOD index=7 runtime=12043137
+CPU_PERIOD index=8 runtime=12044665
+CPU_PERIOD index=9 runtime=12037062
+CPU_PERIOD index=10 runtime=12028984
+CPU_TRACE quota=10 periods=11 tail=6480393
+CPU_RESULT ticks=222 iterations=630540000 ratio_bp=1688 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=139693021 peak=2653728 ratio=17.39%
+  Overshoot by period (index 0 onward): 2653728 2016006 2034508 2027202 2029973 2039999 2032248 2042598 2026086 2024346 2039181; final partial period: 0
+Trial 2 PASS: runtime=141329731 peak=2271661 ratio=17.53%
+  Overshoot by period (index 0 onward): 2271661 2036441 2034210 2026748 2048079 2019414 2026195 2050080 2022375 2039829 2030161; final partial period: 0
+Trial 3 PASS: runtime=139658874 peak=2615463 ratio=17.27%
+  Overshoot by period (index 0 onward): 2615463 2040027 2017311 2031028 2023943 2024556 2038248 2054626 2033025 2036946 2017661; final partial period: 0
+Trial 4 PASS: runtime=140200850 peak=2212150 ratio=18.10%
+  Overshoot by period (index 0 onward): 2212150 2007307 2029483 2039203 2026345 2012678 2028495 2037515 2038211 2036046 2023480; final partial period: 0
+Trial 5 PASS: runtime=139631656 peak=2770154 ratio=16.88%
+  Overshoot by period (index 0 onward): 2770154 2037419 2035662 2050140 2021175 2043124 2039741 2043137 2044665 2037062 2028984; final partial period: 0
+10/20 workers=3  5/5 PASS  runtime=139631656..141329731  ratio=16.88..18.10%  peak=2770154
+
+Matrix summary (runtime and peak in time-counter units)
+2/20 workers=1  5/5 PASS  runtime=24809848..25028039  ratio=6.10..7.76%  peak=864565
+2/20 workers=2  5/5 PASS  runtime=29765627..33174730  ratio=2.95..3.87%  peak=1997165
+2/20 workers=3  5/5 PASS  runtime=40966013..44781455  ratio=3.05..3.96%  peak=2993867
+5/20 workers=1  5/5 PASS  runtime=58140721..58944071  ratio=21.34..29.14%  peak=789788
+5/20 workers=2  5/5 PASS  runtime=70856681..73135322  ratio=10.98..12.39%  peak=1781422
+5/20 workers=3  5/5 PASS  runtime=76020837..82024391  ratio=7.71..8.97%  peak=3001804
+10/20 workers=1  5/5 PASS  runtime=112288267..113406024  ratio=45.56..55.37%  peak=967327
+10/20 workers=2  5/5 PASS  runtime=117201049..122845482  ratio=22.35..23.51%  peak=1938658
+10/20 workers=3  5/5 PASS  runtime=139631656..141329731  ratio=16.88..18.10%  peak=2770154
+Configurations verified: 9/9
+Peak across 45 trials: 3001804
+Peak configuration: 5/20 workers=3  5/5 PASS  runtime=76020837..82024391  ratio=7.71..8.97%  peak=3001804

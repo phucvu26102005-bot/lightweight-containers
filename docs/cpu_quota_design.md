@@ -188,3 +188,52 @@ Multi-hart overshoot and sleeplock-holder throttling
 remain documented limitations.
 
 See docs/Scrum95_handoff.md for test results.
+
+## 12. CPU Quota Overshoot Analysis (D15)
+
+### 12.1. Accounting, reset và throttle
+
+- `kernel/proc.h` lưu quota, mốc đầu chu kỳ và runtime đã ghi nhận theo container. Mỗi process lưu `cpu_run_start` và `cpu_run_owner`. Trong `kernel/proc.c`, scheduler đặt hai trường này trước `swtch()` và gọi `container_runtime_charge()` sau khi lấy lại quyền điều khiển. Khi process chuyển container, `cont_enter()` chốt lát chạy cho container cũ rồi bắt đầu đo cho container mới.
+- `container_runtime_charge()` lấy `r_time()` sau khi giữ lock container, refresh chu kỳ, rồi cộng `now - max(start, cpu_period_start)` vào `cpu_used_runtime`. Giá trị `cpu_used_ticks` là phép chia nguyên cho 1.000.000. Throttle so sánh runtime chưa làm tròn với ngân sách `quota * 1.000.000`. Khoảng đo có thể bao gồm chi phí chuyển ngữ cảnh và thời gian chờ lock trước lúc đọc `now`.
+- `cont_set_cpu()` đặt mốc chu kỳ tại `r_time()` và xóa bộ đếm. Sau đó, cả kiểm tra admission và charge đều có thể kích hoạt reset. Khi đã qua một hoặc nhiều chu kỳ, refresh dịch mốc theo bội nguyên của độ dài chu kỳ và xóa bộ đếm. Chu kỳ 20 tick tương ứng 20.000.000 đơn vị `r_time()`. Trong `kernel/trap.c`, timer mỗi hart đặt lần ngắt kế tiếp cách 1.000.000 đơn vị và dẫn đến `yield()` nếu có process đang chạy. Chỉ hart 0 tăng `ticks` toàn cục. `uptime()` dùng cho deadline của bài test, còn reset quota dựa trên `r_time()`.
+- Scheduler chỉ cho dispatch mới khi runtime đã ghi nhận còn dưới ngân sách. Khi hết ngân sách, process vẫn `RUNNABLE` để được xét lại sau reset. Lock tuần tự hóa việc kiểm tra và cập nhật, nhưng được nhả trước `swtch()` và bước kiểm tra chưa đặt trước ngân sách cho lát vừa được duyệt. Vì vậy nhiều hart có thể lần lượt đọc cùng một số dư và đồng thời chạy các lát chưa được charge. Lát làm bộ đếm chạm ngân sách và các lát đã được duyệt trên những hart khác vẫn có thể cộng thêm runtime. Nhiều worker làm tăng số lát có thể đồng thời nằm trong nhóm này.
+
+### 12.2. Đối chiếu T12 với mốc tham chiếu
+
+Nguồn là [log T12 trên 3 hart](week5_handoff_files/T12_cpu_overshoot.txt). Tính lại đỉnh từ từng dòng `CPU_PERIOD` và phần cuối `tail` bằng `max(0, runtime - quota * 1.000.000)`. Kết quả khớp cả 9 dòng tổng hợp. Ma trận gồm 9 cấu hình và 45 lượt kiểm thử, mỗi cấu hình có 5 lượt PASS. PASS xác nhận phép đo và thu hồi worker thành công. Đơn vị trong bảng là đơn vị bộ đếm thời gian RISC-V.
+
+| Quota | Worker | Lượt hợp lệ | Overshoot lớn nhất quan sát được | Cách mốc 3.000.000 |
+| --- | ---: | ---: | ---: | ---: |
+| 2/20 | 1 | 5/5 | 1.002.887 | 1.997.113 |
+| 2/20 | 2 | 5/5 | 2.000.607 | 999.393 |
+| 2/20 | 3 | 5/5 | 2.556.442 | 443.558 |
+| 5/20 | 1 | 5/5 | 1.001.892 | 1.998.108 |
+| 5/20 | 2 | 5/5 | 1.816.286 | 1.183.714 |
+| 5/20 | 3 | 5/5 | 2.995.396 | 4.604 |
+| 10/20 | 1 | 5/5 | 793.945 | 2.206.055 |
+| 10/20 | 2 | 5/5 | 2.000.098 | 999.902 |
+| 10/20 | 3 | 5/5 | 2.671.326 | 328.674 |
+
+Đỉnh trong ma trận là **2.995.396 đơn vị** tại quota 5/20, 3 worker, lượt 1, chu kỳ chỉ số 1. Runtime được charge trong chu kỳ đó là 7.995.396 trên ngân sách 5.000.000. Đỉnh tăng theo số worker trong cả ba nhóm quota. Bốn cấu hình đã vượt nhẹ mốc tương ứng `workers * 1.000.000`, phù hợp với việc timer danh định và thời lượng lát được charge có thể khác nhau.
+
+Mốc 3.000.000 xuất phát từ mô hình xấp xỉ: trong cùng một chu kỳ, tại lần charge đầu tiên đưa bộ đếm lên ngưỡng, overshoot gồm phần vượt của lát vừa charge cộng phần charge sau đó từ các lát đã được duyệt. Nếu tối đa 3 hart có lát đang chạy hoặc đang chờ charge và mỗi lát được charge tối đa `L`, tổng vượt trong mô hình được chặn bởi `3 * L`. Với `L = 1.000.000` ta có mốc tham chiếu 3.000.000. Mã hiện tại chỉ đặt lịch ngắt danh định. Độ trễ xử lý ngắt, đoạn kernel tắt ngắt và chi phí đến thời điểm charge làm cho giả thiết về `L` chưa được bảo đảm. Cả 45 lượt nằm dưới mốc, với khoảng cách nhỏ nhất 4.604 đơn vị. Đây là cực đại của mẫu T12. Để khẳng định một cận cứng cần chứng minh hoặc áp đặt giới hạn thời lượng lát và xác thực accounting qua ranh giới chu kỳ.
+
+### 12.3. Độ chính xác và phép đo bổ sung
+
+Trace lưu bộ đếm ngay trước reset, nên giữ được đỉnh runtime đã charge trong chu kỳ dù userspace đọc sau reset. Khi một lát bắt đầu trước ranh giới và hoàn tất sau ranh giới, hàm charge refresh trước rồi cắt `start` về mốc mới. Ví dụ, với ranh giới tại 20.000.000, lát chạy từ 19.800.000 đến 20.300.000 chỉ cộng 300.000 vào chu kỳ mới. Phần 200.000 thuộc chu kỳ cũ bị bỏ khỏi bộ đếm và khỏi trace T12. Sai lệch này có thể che khuất overshoot quanh reset. Chi phí đến lúc đọc `now` cũng có thể làm bộ đếm cao hơn lượng thời gian process thực sự chạy trong một lát, nên cần tách rõ hai số đo.
+
+Đo bổ sung bằng trace thử nghiệm theo hart, lưu mốc bắt đầu, mốc trở về từ `swtch()`, mốc charge, container và các mốc đặt/reset quota. Ghi các đoạn đổi chủ sở hữu tại `cont_enter()`. Xuất dữ liệu sau lượt đo và kiểm tra tràn buffer. Chia các đoạn đo theo giao với từng chu kỳ `r_time()` rồi cộng trên 3 hart. So sánh từng chu kỳ với bộ đếm hiện tại để định lượng phần mất ở ranh giới và độ trễ đến lúc charge. Lặp ma trận với pha khởi chạy lệch nhau quanh ranh giới, thêm tải syscall hoặc contention, và ghi lát dài nhất, số lát đồng thời cùng đỉnh overshoot. Khi so sánh baseline với mitigation, dùng cùng workload và kiểm tra cả throughput, khả năng chạy lại sau reset và thu hồi worker.
+
+### 12.4. Quyết định D15 và kết quả chạy lại SCRUM-99.6
+
+D15 ban đầu giữ CPU soft quota, tiếp tục kiểm thử sleeplock F3 và để SCRUM-99.3 ở trạng thái có điều kiện. Đỉnh overshoot ghi nhận qua ba đợt là **2.995.396** ở SCRUM-99.1, **2.956.719** ở SCRUM-99.5 và **3.001.804** ở SCRUM-99.6. Trong đợt cuối, đúng một lượt vượt mốc 3.000.000, cao hơn **1.804 đơn vị runtime**. Đó là quota 5/20 với 3 worker, lượt 4, chu kỳ chỉ số 2. [T12 ban đầu](week5_handoff_files/T12_cpu_overshoot.txt) · [SCRUM-99.5](week5_handoff_files/SCRUM-99.5_cpu_overshoot.txt) · [SCRUM-99.6](week5_handoff_files/SCRUM-99.6_cpu_overshoot.txt)
+
+**3.000.000 là mốc tham chiếu theo 3 hart × 1 timer tick danh định**, mỗi tick tương ứng 1.000.000 đơn vị runtime. Chưa có chứng minh đây là cận trên tuyệt đối. Độ trễ xử lý timer và thời điểm lấy timestamp khi charge có thể làm thời lượng hạch toán của một lát khác tick danh định. Accounting hiện tại còn có thể bỏ sót phần lát chạy thuộc chu kỳ cũ ở ranh giới reset. Trace hiện có ghi bộ đếm theo chu kỳ và chưa đủ để quy lần vượt 1.804 đơn vị cho một nguyên nhân cụ thể.
+
+**PASS của 45/45 lượt overshoot xác nhận phép đo hợp lệ và worker được thu hồi.** Nếu dùng 3.000.000 làm giới hạn chấp nhận thì một lượt đã vượt giới hạn đó. F3 sau safeguard có host wait tối đa **20 tick** dưới ngưỡng 40 tick. Regression đạt **8/8 PASS** và không quan sát thấy kernel panic hoặc deadlock. [Log regression và F3](week5_handoff_files/SCRUM-99.6_final_regression.txt)
+
+Kết quả vượt mốc được ghi nhận để nhóm quyết định cách áp dụng mốc tham chiếu trong tiêu chí chấp nhận Jira và có cần đo bổ sung hay xem xét SCRUM-99.3 hay không. SCRUM-99.3 vẫn là công việc có điều kiện và chưa triển khai.
+
+### Kiểm tra lại khi tích hợp lifecycle của SCRUM-98
+
+Trên upstream `d72e9d19`, cả 45 lượt đo đều hợp lệ. Đỉnh overshoot là 2.998.469 đơn vị runtime và 0/45 lượt vượt mốc tham chiếu D15. F3 trên bản tích hợp ghi peak 7 tick. Bản SCRUM-99 riêng chạy F3, hủy 6 container, xác nhận 7/7 slot trống và chạy lại F3 thành công. [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) · [Regression F3 và lifecycle](week5_handoff_files/SCRUM-99_integration_regression.txt)

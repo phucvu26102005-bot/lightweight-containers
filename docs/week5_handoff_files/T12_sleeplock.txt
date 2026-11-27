@@ -1,0 +1,447 @@
+SCRUM-99.4 / F3 — Sleeplock inversion for throttled processes
+Environment: QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3); 3 harts; fresh private copy of fs.img per boot.
+Build: make -j8 CPUS=3 kernel/kernel fs.img
+Reproduce: make CPUS=3 qemu, then run 'cpusleeptest &' in xv6.
+Run 'echo F3_SHELL_LIVE_OK' during a quota=1 trial. After F3_DONE,
+run 'echo F3_SHELL_POST_OK', 'ls /f3-sample', and Ctrl-P.
+The test creates /f3-sample and refuses to replace an existing directory.
+
+Method
+- Matched container configurations: 0/20 (unlimited) and 1/20, one holder,
+  three trials each, four synchronized probes per trial.
+- Holder signals immediately before one 274432-byte read. fileread retains
+  the inode sleeplock across the entire readi loop, including disk waits.
+  The host then calls fstat on a previously opened FD to that inode.
+- Timing is uptime immediately before and after host fstat. It includes
+  lock wait, dispatch and syscall overhead. The gate-to-notification wait
+  is excluded. fstat on a separate, already open inode before each gate
+  is a local control. The unlimited shared-inode case controls for normal
+  file read time and inode contention. Neither control yields an exact
+  per-sample decomposition of the measured time.
+- PASS below means probes completed successfully and stayed at or below
+  40 ticks. FAIL means at least one probe exceeded 40 ticks. The guest
+  prints COMPLETE for successful execution even when the threshold fails.
+
+Timing run without a debugger
+Quota  Trial  Shared fstat samples (ticks)  Peak  Control peak  >40  Verdict
+0/20   1   5, 6, 4, 7   7   1   0/4   PASS
+0/20   2   7, 7, 7, 6   7   0   0/4   PASS
+0/20   3   7, 7, 6, 7   7   0   0/4   PASS
+0/20 aggregate: 3 trials, 12 samples, max=7 ticks, over40=0/12
+1/20   1   60, 99, 80, 80   99   0   4/4   FAIL
+1/20   2   80, 98, 99, 98   99   0   4/4   FAIL
+1/20   3   80, 81, 98, 99   99   0   4/4   FAIL
+1/20 aggregate: 3 trials, 12 samples, max=99 ticks, over40=12/12
+
+Separate debugger diagnostic (timings include debugger disturbance)
+Quota  Trial  Shared fstat samples (ticks)  Peak  Control peak  >40  Verdict
+0/20   1   6, 7, 8, 7   8   0   0/4   PASS
+0/20   2   7, 6, 5, 6   7   0   0/4   PASS
+0/20   3   7, 6, 8, 8   8   0   0/4   PASS
+0/20 aggregate: 3 trials, 12 samples, max=8 ticks, over40=0/12
+1/20   1   81, 79, 79, 80   81   0   4/4   FAIL
+1/20   2   60, 60, 99, 79   99   0   4/4   FAIL
+1/20   3   60, 79, 79, 99   99   0   4/4   FAIL
+1/20 aggregate: 3 trials, 12 samples, max=99 ticks, over40=12/12
+
+Conclusion: CONFIRMED sleeplock inversion on the tested workload.
+In the GDB snapshots, the host process is SLEEPING with chan equal to
+the shared inode lock's address. The lock is set and its PID is the
+container reader. The reader is RUNNABLE with syscall number 5 (read)
+and used runtime at or above the 1,000,000-unit quota. Snapshots at
+distinct ticks in the same quota epoch show that this condition persists.
+This establishes the lock dependency and exhausted budget. The quota
+check skips such a RUNNABLE process until runtime allowance is refreshed.
+Individual uptime samples do not isolate filesystem time from time
+spent waiting for quota. The debugger run is used to identify the lock
+and throttled holder. Primary timing is the uninstrumented run.
+
+No guest deadlock observed. All six trials in each run completed, the
+shell responded during and after the workload, all holders were reaped,
+and each test container had zero processes and zero charged pages.
+The diagnostic cleanup check removed the fixture directory and Ctrl-P
+showed only init and sh. Container descriptor slots follow the existing
+namespace lifecycle and are allocated for the remainder of the boot.
+The uninstrumented runner initially sent its post-check before the
+final console line was complete, causing console interleaving and a
+host watchdog timeout after guest completion. The diagnostic harness
+waited for the complete line, ran post-checks, and exited normally.
+
+SCRUM-99.5: warranted for follow-up given confirmed inversion and
+repeatable breaches of 40 ticks. F3 makes no scheduler or quota change.
+
+Diagnostic reproduction
+Start the same QEMU command with '-gdb unix:/tmp/f3-gdb,server=on,wait=off'.
+In a separate host terminal, use a trial's host, holder and inode IDs
+from F3_TRIAL. Attach, inspect, and detach while the shared probe runs.
+The probe was invoked repeatedly using:
+  gdb-multiarch -nx -batch kernel/kernel -ex 'target remote /tmp/f3-gdb' \
+    -ex 'python host_pid=4; holder_pid=8; inode_number=48' -x /tmp/f3-probe.gdb
+The exact probe body follows.
+
+set pagination off
+python
+def inspect_f3():
+    tick = int(gdb.parse_and_eval("ticks"))
+    tasks = {}
+    procs = gdb.parse_and_eval("proc")
+    for i in range(procs.type.range()[1] + 1):
+        p = procs[i]
+        if str(p["state"]) != "UNUSED":
+            tasks[int(p["pid"])] = p
+    host, holder = tasks.get(host_pid), tasks.get(holder_pid)
+    if host is None or holder is None or str(host["state"]) != "SLEEPING":
+        return
+    tab = gdb.parse_and_eval("itable.inode")
+    for i in range(tab.type.range()[1] + 1):
+        inode = tab[i]
+        lock = inode["lock"]
+        if (int(inode["ref"]) and int(inode["inum"]) == inode_number
+            and int(host["chan"]) == int(lock.address) and int(lock["locked"])
+            and int(lock["pid"]) == holder_pid):
+            c = holder["container"].dereference()
+            print("F3_LOCK ticks=%d host=%d host_state=SLEEPING inode=%d chan=%#x owner=%d owner_state=%s quota=%d used=%d epoch=%d syscall=%d" %
+                  (tick, host_pid, inode_number, int(host["chan"]), holder_pid,
+                   holder["state"], int(c["cpu_quota_ticks"]), int(c["cpu_used_runtime"]),
+                   int(c["cpu_period_start"]), int(holder["trapframe"].dereference()["a7"])))
+            return
+inspect_f3()
+end
+detach
+
+--- Actual serial transcript — no debugger ---
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/f3-1mcmisq6/disk.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpusleeptest &
+$ F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=48
+F3_SAMPLE quota=0 trial=1 sample=1 shared=5 control=1 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=48
+F3_SAMPLE quota=0 trial=2 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=48
+F3_SAMPLE quota=0 trial=3 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=48
+echo F3_SHELL_LIVE_OK
+F3_SHELL_LIVE_OK
+$ F3_SAMPLE quota=1 trial=1 sample=1 shared=60 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=99 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=80 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=80 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=99 over40=1 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=10 inode=48
+F3_SAMPLE quota=1 trial=2 sample=1 shared=80 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=98 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=99 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=98 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=99 over40=1 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=11 inode=48
+F3_SAMPLE quota=1 trial=3 sample=1 shared=80 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=81 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=98 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=99 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=99 over40=1 cleanup=1 status=COMPLETE
+F3_DONE fecho F3_SHELLa_POST_OK
+lsi /
+l
+uglobal=r1 virtual=1 sleep  init container=0
+global=2 virtual=2 runble sh container=0
+global=4 virtual=4 run    cpusleeptest container=0
+es=0 peak=99 files_cleanup=1
+F3_SHELL_POST_OK
+$ .              1 1 1024
+..             1 1 1024
+README         2 2 2441
+crun           2 3 46768
+bench_proc     2 4 37624
+bench_mem      2 5 36800
+bench_cpu      2 6 36224
+copyfile       2 7 37408
+cat            2 8 37264
+echo           2 9 36096
+forktest       2 10 18080
+grep           2 11 40704
+init           2 12 36552
+kill           2 13 36040
+ln             2 14 35840
+ls             2 15 39400
+mkdir          2 16 36080
+rm             2 17 36064
+sh             2 18 59144
+stressfs       2 19 36944
+usertests      2 20 203512
+grind          2 21 52328
+wc             2 22 38160
+zombie         2 23 35432
+logstress      2 24 38016
+forphan        2 25 36888
+dorphan        2 26 36344
+sync           2 27 35496
+hello          2 28 35440
+memquotatest   2 29 50328
+ctest          2 30 43800
+pidns_test     2 31 47896
+chroottest     2 32 36136
+roottest       2 33 53448
+outsideexec    2 34 35384
+setupc1        2 35 39136
+ptest_neg      2 36 43600
+multi_ctest    2 37 54512
+forkbombtest   2 38 40968
+cpuisotest     2 39 40568
+cpulocktest    2 40 39320
+cpusleeptest   2 41 50520
+cpusafetytest  2 42 41560
+cpuovershoot   2 43 46552
+cputest        2 44 47184
+test_sysinfo   2 45 35864
+console        3 46 0
+Traceback (most recent call last):
+  File "/tmp/f3-run.py", line 58, in <module>
+    if line.startswith('F3_LOCK'):
+RuntimeError: 180-second watchdog expired
+
+--- Actual serial transcript and GDB snapshots — diagnostic run ---
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/f3-9cfkwv3b/disk.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -gdb unix:/tmp/f3-9cfkwv3b/gdb,server=on,wait=off
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusleeptest &
+$ F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=48
+F3_SAMPLE quota=0 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=8 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=8 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=48
+F3_SAMPLE quota=0 trial=2 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=48
+F3_SAMPLE quota=0 trial=3 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=8 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=8 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=8 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=48
+F3_LOCK ticks=188 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1015662 epoch=189148573 syscall=5
+echo F3_SHELL_LIVE_OK
+F3_SHELL_LIVE_OK
+F3_LOCK ticks=193 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1015662 epoch=189148573 syscall=5
+F3_LOCK ticks=199 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1015662 epoch=189148573 syscall=5
+F3_LOCK ticks=206 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020588 epoch=209148573 syscall=5
+F3_LOCK ticks=212 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020588 epoch=209148573 syscall=5
+F3_LOCK ticks=217 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020588 epoch=209148573 syscall=5
+F3_LOCK ticks=224 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNING quota=1 used=829701 epoch=229148573 syscall=5
+F3_LOCK ticks=229 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000152 epoch=229148573 syscall=5
+F3_LOCK ticks=235 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000152 epoch=229148573 syscall=5
+F3_LOCK ticks=241 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000152 epoch=229148573 syscall=5
+F3_LOCK ticks=246 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1018470 epoch=249148573 syscall=5
+F3_LOCK ticks=251 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1018470 epoch=249148573 syscall=5
+F3_LOCK ticks=257 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1018470 epoch=249148573 syscall=5
+F3_LOCK ticks=262 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1018470 epoch=249148573 syscall=5
+$ F3_SAMPLE quota=1 trial=1 sample=1 shared=81 control=0 ok=1
+F3_LOCK ticks=287 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004298 epoch=289148573 syscall=5
+F3_LOCK ticks=292 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004298 epoch=289148573 syscall=5
+F3_LOCK ticks=298 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004298 epoch=289148573 syscall=5
+F3_LOCK ticks=304 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020048 epoch=309148573 syscall=5
+F3_LOCK ticks=311 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020048 epoch=309148573 syscall=5
+F3_LOCK ticks=316 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1020048 epoch=309148573 syscall=5
+F3_LOCK ticks=323 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNING quota=1 used=880668 epoch=329148573 syscall=5
+F3_LOCK ticks=328 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006864 epoch=329148573 syscall=5
+F3_LOCK ticks=333 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006864 epoch=329148573 syscall=5
+F3_LOCK ticks=339 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006864 epoch=329148573 syscall=5
+F3_LOCK ticks=344 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004887 epoch=349148573 syscall=5
+F3_LOCK ticks=350 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004887 epoch=349148573 syscall=5
+F3_LOCK ticks=356 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004887 epoch=349148573 syscall=5
+F3_LOCK ticks=361 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1004887 epoch=349148573 syscall=5
+F3_SAMPLE quota=1 trial=1 sample=2 shared=79 control=0 ok=1
+F3_LOCK ticks=367 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006015 epoch=369148573 syscall=5
+F3_LOCK ticks=371 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006015 epoch=369148573 syscall=5
+F3_LOCK ticks=377 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1006015 epoch=369148573 syscall=5
+F3_LOCK ticks=381 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=111885 epoch=389148573 syscall=5
+F3_LOCK ticks=387 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019115 epoch=389148573 syscall=5
+F3_LOCK ticks=391 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019115 epoch=389148573 syscall=5
+F3_LOCK ticks=396 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019115 epoch=389148573 syscall=5
+F3_LOCK ticks=401 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019115 epoch=389148573 syscall=5
+F3_LOCK ticks=406 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000818 epoch=409148573 syscall=5
+F3_LOCK ticks=413 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000818 epoch=409148573 syscall=5
+F3_LOCK ticks=419 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000818 epoch=409148573 syscall=5
+F3_LOCK ticks=426 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1021818 epoch=429148573 syscall=5
+F3_LOCK ticks=431 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1021818 epoch=429148573 syscall=5
+F3_LOCK ticks=436 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1021818 epoch=429148573 syscall=5
+F3_LOCK ticks=441 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1021818 epoch=429148573 syscall=5
+F3_SAMPLE quota=1 trial=1 sample=3 shared=79 control=0 ok=1
+F3_LOCK ticks=464 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1003933 epoch=469148573 syscall=5
+F3_LOCK ticks=469 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1003933 epoch=469148573 syscall=5
+F3_LOCK ticks=474 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1003933 epoch=469148573 syscall=5
+F3_LOCK ticks=480 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1003933 epoch=469148573 syscall=5
+F3_LOCK ticks=486 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1013672 epoch=489148573 syscall=5
+F3_LOCK ticks=491 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1013672 epoch=489148573 syscall=5
+F3_LOCK ticks=496 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1013672 epoch=489148573 syscall=5
+F3_LOCK ticks=503 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019163 epoch=509148573 syscall=5
+F3_LOCK ticks=509 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019163 epoch=509148573 syscall=5
+F3_LOCK ticks=514 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1019163 epoch=509148573 syscall=5
+F3_LOCK ticks=521 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=87906 epoch=529148573 syscall=5
+F3_LOCK ticks=528 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000232 epoch=529148573 syscall=5
+F3_LOCK ticks=533 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000232 epoch=529148573 syscall=5
+F3_LOCK ticks=538 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=8 owner_state=RUNNABLE quota=1 used=1000232 epoch=529148573 syscall=5
+F3_SAMPLE quota=1 trial=1 sample=4 shared=80 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=81 over40=1 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=10 inode=48
+F3_LOCK ticks=549 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000231 epoch=551265425 syscall=5
+F3_LOCK ticks=553 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000231 epoch=551265425 syscall=5
+F3_LOCK ticks=558 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000231 epoch=551265425 syscall=5
+F3_LOCK ticks=564 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004380 epoch=571265425 syscall=5
+F3_LOCK ticks=570 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004380 epoch=571265425 syscall=5
+F3_LOCK ticks=575 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004380 epoch=571265425 syscall=5
+F3_LOCK ticks=580 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004380 epoch=571265425 syscall=5
+F3_LOCK ticks=585 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001360 epoch=591265425 syscall=5
+F3_LOCK ticks=589 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001360 epoch=591265425 syscall=5
+F3_LOCK ticks=594 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001360 epoch=591265425 syscall=5
+F3_LOCK ticks=598 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001360 epoch=591265425 syscall=5
+F3_LOCK ticks=604 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000406 epoch=611265425 syscall=5
+F3_SAMPLE quota=1 trial=2 sample=1 shared=60 control=0 ok=1
+F3_LOCK ticks=610 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000406 epoch=611265425 syscall=5
+F3_LOCK ticks=615 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000406 epoch=611265425 syscall=5
+F3_LOCK ticks=621 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000406 epoch=611265425 syscall=5
+F3_LOCK ticks=626 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004295 epoch=631265425 syscall=5
+F3_LOCK ticks=631 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004295 epoch=631265425 syscall=5
+F3_LOCK ticks=635 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004295 epoch=631265425 syscall=5
+F3_LOCK ticks=640 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1004295 epoch=631265425 syscall=5
+F3_LOCK ticks=646 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1009898 epoch=651265425 syscall=5
+F3_LOCK ticks=652 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1009898 epoch=651265425 syscall=5
+F3_LOCK ticks=658 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1009898 epoch=651265425 syscall=5
+F3_SAMPLE quota=1 trial=2 sample=2 shared=60 control=0 ok=1
+F3_LOCK ticks=684 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003391 epoch=691265425 syscall=5
+F3_LOCK ticks=690 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003391 epoch=691265425 syscall=5
+F3_LOCK ticks=695 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003391 epoch=691265425 syscall=5
+F3_LOCK ticks=699 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003391 epoch=691265425 syscall=5
+F3_LOCK ticks=704 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1011016 epoch=711265425 syscall=5
+F3_LOCK ticks=710 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1011016 epoch=711265425 syscall=5
+F3_LOCK ticks=714 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1011016 epoch=711265425 syscall=5
+F3_LOCK ticks=719 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1011016 epoch=711265425 syscall=5
+F3_LOCK ticks=725 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1013485 epoch=731265425 syscall=5
+F3_LOCK ticks=731 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1013485 epoch=731265425 syscall=5
+F3_LOCK ticks=736 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1013485 epoch=731265425 syscall=5
+F3_LOCK ticks=741 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1013485 epoch=731265425 syscall=5
+F3_LOCK ticks=746 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001747 epoch=751265425 syscall=5
+F3_LOCK ticks=751 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001747 epoch=751265425 syscall=5
+F3_LOCK ticks=756 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001747 epoch=751265425 syscall=5
+F3_LOCK ticks=761 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1001747 epoch=751265425 syscall=5
+F3_LOCK ticks=767 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000932 epoch=771265425 syscall=5
+F3_LOCK ticks=772 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000932 epoch=771265425 syscall=5
+F3_LOCK ticks=776 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000932 epoch=771265425 syscall=5
+F3_LOCK ticks=782 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1002893 epoch=791265425 syscall=5
+F3_SAMPLE quota=1 trial=2 sample=3 shared=99 control=0 ok=1
+F3_LOCK ticks=788 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1002893 epoch=791265425 syscall=5
+F3_LOCK ticks=794 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1002893 epoch=791265425 syscall=5
+F3_LOCK ticks=799 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1002893 epoch=791265425 syscall=5
+F3_LOCK ticks=804 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1012159 epoch=811265425 syscall=5
+F3_LOCK ticks=808 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1012159 epoch=811265425 syscall=5
+F3_LOCK ticks=813 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1012159 epoch=811265425 syscall=5
+F3_LOCK ticks=819 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1012159 epoch=811265425 syscall=5
+F3_LOCK ticks=826 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003282 epoch=831265425 syscall=5
+F3_LOCK ticks=831 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003282 epoch=831265425 syscall=5
+F3_LOCK ticks=837 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1003282 epoch=831265425 syscall=5
+F3_LOCK ticks=842 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000048 epoch=851265425 syscall=5
+F3_LOCK ticks=847 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000048 epoch=851265425 syscall=5
+F3_LOCK ticks=852 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000048 epoch=851265425 syscall=5
+F3_LOCK ticks=859 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=10 owner_state=RUNNABLE quota=1 used=1000048 epoch=851265425 syscall=5
+F3_SAMPLE quota=1 trial=2 sample=4 shared=79 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=99 over40=1 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=11 inode=48
+F3_LOCK ticks=869 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000222 epoch=873211063 syscall=5
+F3_LOCK ticks=874 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000222 epoch=873211063 syscall=5
+F3_LOCK ticks=880 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000222 epoch=873211063 syscall=5
+F3_LOCK ticks=885 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006961 epoch=893211063 syscall=5
+F3_LOCK ticks=889 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006961 epoch=893211063 syscall=5
+F3_LOCK ticks=895 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006961 epoch=893211063 syscall=5
+F3_LOCK ticks=902 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNING quota=1 used=143796 epoch=913211063 syscall=5
+F3_LOCK ticks=908 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1014441 epoch=913211063 syscall=5
+F3_LOCK ticks=913 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1014441 epoch=913211063 syscall=5
+F3_LOCK ticks=919 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1014441 epoch=913211063 syscall=5
+F3_LOCK ticks=926 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006378 epoch=933211063 syscall=5
+F3_SAMPLE quota=1 trial=3 sample=1 shared=60 control=0 ok=1
+F3_LOCK ticks=932 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006378 epoch=933211063 syscall=5
+F3_LOCK ticks=939 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006378 epoch=933211063 syscall=5
+F3_LOCK ticks=944 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007735 epoch=953211063 syscall=5
+F3_LOCK ticks=949 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007735 epoch=953211063 syscall=5
+F3_LOCK ticks=954 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007735 epoch=953211063 syscall=5
+F3_LOCK ticks=959 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007735 epoch=953211063 syscall=5
+F3_LOCK ticks=964 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007731 epoch=973211063 syscall=5
+F3_LOCK ticks=969 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007731 epoch=973211063 syscall=5
+F3_LOCK ticks=975 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007731 epoch=973211063 syscall=5
+F3_LOCK ticks=979 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1007731 epoch=973211063 syscall=5
+F3_LOCK ticks=985 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1010130 epoch=993211063 syscall=5
+F3_LOCK ticks=992 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1010130 epoch=993211063 syscall=5
+F3_LOCK ticks=997 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1010130 epoch=993211063 syscall=5
+F3_SAMPLE quota=1 trial=3 sample=2 shared=79 control=0 ok=1
+F3_LOCK ticks=1008 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1003850 epoch=1013211063 syscall=5
+F3_LOCK ticks=1013 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1003850 epoch=1013211063 syscall=5
+F3_LOCK ticks=1019 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1003850 epoch=1013211063 syscall=5
+F3_LOCK ticks=1024 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002784 epoch=1033211063 syscall=5
+F3_LOCK ticks=1029 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002784 epoch=1033211063 syscall=5
+F3_LOCK ticks=1034 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002784 epoch=1033211063 syscall=5
+F3_LOCK ticks=1039 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002784 epoch=1033211063 syscall=5
+F3_LOCK ticks=1044 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002614 epoch=1053211063 syscall=5
+F3_LOCK ticks=1049 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002614 epoch=1053211063 syscall=5
+F3_LOCK ticks=1054 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002614 epoch=1053211063 syscall=5
+F3_LOCK ticks=1059 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002614 epoch=1053211063 syscall=5
+F3_LOCK ticks=1064 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1001604 epoch=1073211063 syscall=5
+F3_LOCK ticks=1069 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1001604 epoch=1073211063 syscall=5
+F3_LOCK ticks=1074 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1001604 epoch=1073211063 syscall=5
+F3_LOCK ticks=1079 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1001604 epoch=1073211063 syscall=5
+F3_LOCK ticks=1085 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1019234 epoch=1093211063 syscall=5
+F3_SAMPLE quota=1 trial=3 sample=3 shared=79 control=0 ok=1
+F3_LOCK ticks=1088 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1019234 epoch=1093211063 syscall=5
+F3_LOCK ticks=1093 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1019234 epoch=1093211063 syscall=5
+F3_LOCK ticks=1099 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1019234 epoch=1093211063 syscall=5
+F3_LOCK ticks=1104 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002883 epoch=1113211063 syscall=5
+F3_LOCK ticks=1110 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002883 epoch=1113211063 syscall=5
+F3_LOCK ticks=1115 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002883 epoch=1113211063 syscall=5
+F3_LOCK ticks=1119 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1002883 epoch=1113211063 syscall=5
+F3_LOCK ticks=1124 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1016428 epoch=1133211063 syscall=5
+F3_LOCK ticks=1128 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1016428 epoch=1133211063 syscall=5
+F3_LOCK ticks=1134 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1016428 epoch=1133211063 syscall=5
+F3_LOCK ticks=1139 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1016428 epoch=1133211063 syscall=5
+F3_LOCK ticks=1144 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006023 epoch=1153211063 syscall=5
+F3_LOCK ticks=1149 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006023 epoch=1153211063 syscall=5
+F3_LOCK ticks=1154 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006023 epoch=1153211063 syscall=5
+F3_LOCK ticks=1160 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1006023 epoch=1153211063 syscall=5
+F3_LOCK ticks=1166 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000130 epoch=1173211063 syscall=5
+F3_LOCK ticks=1170 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000130 epoch=1173211063 syscall=5
+F3_LOCK ticks=1176 host=4 host_state=SLEEPING inode=48 chan=0x800205b8 owner=11 owner_state=RUNNABLE quota=1 used=1000130 epoch=1173211063 syscall=5
+F3_SAMPLE quota=1 trial=3 sample=4 shared=99 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=99 over40=1 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=99 files_cleanup=1
+echo F3_SHELL_POST_OK
+ls /f3-sample
+F3_SHELL_POST_OK
+$ ls: cannot open /f3-sample
+$
+global=1 virtual=1 sleep  init container=0
+global=2 virtual=2 sleep  sh container=0
+F3_RUN completed

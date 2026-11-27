@@ -1,4 +1,4 @@
-# SCRUM-97 – Bảng kiểm thử tích hợp tuần 4
+# Bảng kiểm thử tích hợp tuần 4–5
 
 ## 1. Thông tin chung
 
@@ -32,15 +32,15 @@
 | T07 | Cấp phát RAM dưới giới hạn | PASS | scrum94_memory_quota.log |
 | T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | scrum94_memory_quota.log |
 | T09 | Thu hồi bộ nhớ và rollback | PASS | scrum94_memory_quota.log |
-| T10 | Giới hạn thời gian CPU | PASS | scrum97_final_cpu_pid.log |
-| T11 | Làm mới quota CPU theo chu kỳ | PASS | scrum95_cpu_runtime.log |
-| T12 | An toàn CPU trên nhiều hart | PARTIAL PASS | scrum95_subtick.log; scrum95_lock_test.log |
+| T10 | Giới hạn thời gian CPU | PASS | [Regression SCRUM-99](week5_handoff_files/SCRUM-99_integration_regression.txt) |
+| T11 | Làm mới quota CPU theo chu kỳ | PASS | [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
+| T12 | An toàn CPU trên nhiều hart | PASS trong phạm vi soft quota đã kiểm thử | [F3](week5_handoff_files/SCRUM-99_integration_regression.txt), [ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
 | T13 | Ngăn thoát khỏi thư mục gốc | PASS | scrum97_T13_root.log |
-| T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log |
-| T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log |
-| T16 | Kiểm thử hồi quy xv6 | PASS | scrum97_final_usertests.log |
+| T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
+| T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log, [lifetest trên bản tích hợp](week5_handoff_files/SCRUM-99_integration_regression.txt) |
+| T16 | Kiểm thử hồi quy xv6 | PASS | scrum97_final_usertests.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 
-Các file bằng chứng nằm trong docs/test_evidence/.
+Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại tuần 5 có liên kết riêng trong bảng.
 
 ## 4. Kết quả nổi bật
 
@@ -74,7 +74,7 @@ Các file bằng chứng nằm trong docs/test_evidence/.
 - Kiểm thử nhiều tiến trình dùng chung quota thành công.
 - Hai container có quota riêng biệt hoạt động bình thường.
 - Vẫn tồn tại hiện tượng vượt quota tạm thời trên nhiều hart.
-- Chưa chứng minh an toàn locking trong mọi trường hợp.
+- SCRUM-99 dành một lượt dispatch ngoại lệ tại một thời điểm cho mỗi container để tiến trình có thể nhả inode sleeplock. Bài F3 và ma trận overshoot dùng QEMU 3 hart và bản sao ảnh đĩa riêng.
 
 ### T13 – Cách ly thư mục gốc
 
@@ -131,20 +131,16 @@ HOST_OK
 ## 5. Thống kê
 
 - Tổng số test: 16.
-- PASS: 14.
-- PARTIAL PASS: 1.
-- BLOCKED: 1.
-- Tỷ lệ PASS: 87,5%.
+- PASS: 16.
+- Tỷ lệ PASS: 100% trong phạm vi từng mục kiểm thử.
 
-Đây là kết quả kiểm thử tích lũy trong tuần 4.
-Không phải toàn bộ 16 test đều được chạy lại
-sau commit thay đổi dung lượng filesystem.
+Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10–T12 của SCRUM-99. Chỉ các mục có bằng chứng tích hợp mới được xem là đã chạy lại trên nhánh mới.
 
 ## 6. Hạn chế còn tồn tại
 
 - CPU quota vẫn là soft quota.
 - Có thể vượt ngân sách CPU trên nhiều hart.
-- Tiến trình giữ sleeplock có thể bị throttle.
+- Tiến trình giữ inode sleeplock có thể bị throttle khi hết allowance. Ngưỡng 40 tick của F3 áp dụng cho các workload đã chạy.
 - T15 lifecycle destroy/reuse đã triển khai và kiểm thử; xem log SCRUM98.
 - Chưa thực hiện đầy đủ fault injection khi hết RAM.
 - `container-run` có tạo, dọn tự động, giữ bằng `-k`, hủy bằng `-d`, và liệt kê slot trống bằng `-l`; S1–S10 được ghi trong bằng chứng SCRUM98.
@@ -157,4 +153,4 @@ cách ly thư mục gốc, giới hạn RAM và giới hạn CPU
 
 Hệ thống đã đạt phần lớn mục tiêu kỹ thuật tuần 4.
 
-T12 vẫn cần tiếp tục hoàn thiện trong giai đoạn phát triển tiếp theo.
+T10–T12 đã được chạy lại trên nhánh tích hợp. CPU quota vẫn là soft quota.

@@ -81,6 +81,10 @@ CFLAGS += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
 CFLAGS += -I.
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 
+ifeq ($(CPU_OVERSHOOT_TRACE),1)
+$K/proc.o: CFLAGS += -DCPU_OVERSHOOT_TRACE
+endif
+
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]no-pie'),)
 CFLAGS += -fno-pie -no-pie
@@ -170,7 +174,9 @@ UPROGS=\
 	$U/_forkbombtest \
 	$U/_cpuisotest \
 	$U/_cpulocktest \
+	$U/_cpusleeptest \
 	$U/_cpusafetytest \
+	$U/_cpuovershoot \
 	$U/_cputest\
 	$U/_test_sysinfo
 fs.img: mkfs/mkfs README $(UPROGS)

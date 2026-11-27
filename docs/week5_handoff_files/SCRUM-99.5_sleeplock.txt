@@ -1,0 +1,188 @@
+SCRUM-99.5 F3 — Experimental inode sleeplock safeguard
+Build: make -j8 CPUS=3 kernel/kernel fs.img
+Both runs used QEMU 3 harts and private copies of the disk image.
+Guest: cpusleeptest &. The four fstat samples in each trial use the original F3 workload.
+The 4 CPU tick allowance is unchanged from the approved trial design.
+
+Baseline T12_sleeplock.txt without debugger: 0/20 peak 7 ticks and
+0/12 over 40. 1/20 peak 99 ticks and 12/12 over 40.
+Current build without debugger, three trials per quota:
+0/20 trial 1: 8 ticks PASS
+0/20 trial 2: 7 ticks PASS
+0/20 trial 3: 7 ticks PASS
+1/20 trial 1: 7 ticks PASS
+1/20 trial 2: 7 ticks PASS
+1/20 trial 3: 20 ticks PASS
+All 24 samples were at or below 40 ticks. The overall maximum was 20.
+Both shell markers returned, the directory was removed, and Ctrl-P
+showed only init and sh. Container process/page counts returned to zero.
+
+Independent GDB diagnostic, three trials per quota:
+0/20 trial 1: 8 ticks PASS
+0/20 trial 2: 7 ticks PASS
+0/20 trial 3: 7 ticks PASS
+1/20 trial 1: 6 ticks PASS
+1/20 trial 2: 6 ticks PASS
+1/20 trial 3: 6 ticks PASS
+GDB stops can affect timing. Use the first run for primary timings.
+Snapshots link the host sleeping channel to the inode lock address and
+match the lock owner PID. Several show a RUNNING owner spending an
+exceptional dispatch while quota runtime is already >= 1,000,000.
+The diagnostic runs the command shown in the transcript and repeatedly
+attaches via gdb-multiarch -nx -batch kernel/kernel -ex 'target remote SOCKET'
+with host_pid, holder_pid and inode_number set from F3_TRIAL. Probe body:
+
+set pagination off
+python
+def inspect_f3():
+    tick = int(gdb.parse_and_eval("ticks"))
+    tasks = {}
+    procs = gdb.parse_and_eval("proc")
+    for i in range(procs.type.range()[1] + 1):
+        p = procs[i]
+        if str(p["state"]) != "UNUSED":
+            tasks[int(p["pid"])] = p
+    host, holder = tasks.get(host_pid), tasks.get(holder_pid)
+    if host is None or holder is None or str(host["state"]) != "SLEEPING":
+        return
+    tab = gdb.parse_and_eval("itable.inode")
+    for i in range(tab.type.range()[1] + 1):
+        inode = tab[i]
+        lock = inode["lock"]
+        if (int(inode["ref"]) and int(inode["inum"]) == inode_number
+            and int(host["chan"]) == int(lock.address) and int(lock["locked"])
+            and int(lock["pid"]) == holder_pid):
+            c = holder["container"].dereference()
+            print("F3_LOCK ticks=%d host=%d host_state=SLEEPING inode=%d chan=%#x owner=%d owner_state=%s quota=%d used=%d epoch=%d syscall=%d locks=%d exception=%d allowance_used=%d inflight=%d chan_holder=%#x start=%d" %
+                  (tick, host_pid, inode_number, int(host["chan"]), holder_pid,
+                   holder["state"], int(c["cpu_quota_ticks"]), int(c["cpu_used_runtime"]),
+                   int(c["cpu_period_start"]), int(holder["trapframe"].dereference()["a7"]), int(holder["inode_locks_held"]), int(holder["cpu_run_exception"]), int(c["cpu_sleeplock_runtime"]), int(c["cpu_sleeplock_inflight"]), int(holder["chan"]), int(holder["cpu_run_start"])))
+            return
+inspect_f3()
+end
+detach
+
+--- Uninstrumented serial ---
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/f3-ock55caj/disk.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpusleeptest &
+$ F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=48
+F3_SAMPLE quota=0 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=8 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=8 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=48
+F3_SAMPLE quota=0 trial=2 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=48
+F3_SAMPLE quota=0 trial=3 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=48
+echo F3_SHELL_LIVE_OK
+F3_SHELL_LIVE_OK
+$ F3_SAMPLE quota=1 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=6 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=10 inode=48
+F3_SAMPLE quota=1 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=7 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=11 inode=48
+F3_SAMPLE quota=1 trial=3 sample=1 shared=20 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=20 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=19 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=19 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=20 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=20 files_cleanup=1
+echo F3_SHELL_POST_OK
+ls /f3-sample
+F3_SHELL_POST_OK
+$ ls: cannot open /f3-sample
+$
+global=1 virtual=1 sleep  init container=0
+global=2 virtual=2 sleep  sh container=0
+F3_RUN completed
+
+--- Diagnostic serial and GDB snapshots ---
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/f3-amhk1o4p/disk.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -gdb unix:/tmp/f3-amhk1o4p/gdb,server=on,wait=off
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpusleeptest &
+$ F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=48
+F3_SAMPLE quota=0 trial=1 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=8 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=8 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=48
+F3_SAMPLE quota=0 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=48
+F3_SAMPLE quota=0 trial=3 sample=1 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=7 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=48
+F3_LOCK ticks=181 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=8 owner_state=RUNNABLE quota=1 used=2740408 epoch=183738919 syscall=5 locks=1 exception=0 allowance_used=1737262 inflight=0 chan_holder=0x0 start=0
+echo F3_SHELL_LIVE_OK
+F3_SHELL_LIVE_OK
+$ F3_SAMPLE quota=1 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=5 control=0 ok=1
+F3_LOCK ticks=221 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=8 owner_state=RUNNING quota=1 used=2123860 epoch=223738919 syscall=5 locks=1 exception=1 allowance_used=1123601 inflight=1 chan_holder=0x8001e870 start=227441395
+F3_SAMPLE quota=1 trial=1 sample=3 shared=6 control=0 ok=1
+F3_LOCK ticks=241 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=8 owner_state=RUNNING quota=1 used=2419952 epoch=243738919 syscall=5 locks=1 exception=1 allowance_used=1402326 inflight=1 chan_holder=0x0 start=248100947
+F3_SAMPLE quota=1 trial=1 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=10 inode=48
+F3_LOCK ticks=264 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=10 owner_state=RUNNING quota=1 used=4014603 epoch=265007657 syscall=5 locks=1 exception=1 allowance_used=3005699 inflight=1 chan_holder=0x0 start=271128803
+F3_SAMPLE quota=1 trial=2 sample=1 shared=6 control=0 ok=1
+F3_LOCK ticks=281 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=10 owner_state=RUNNING quota=1 used=1795509 epoch=285007657 syscall=5 locks=1 exception=1 allowance_used=785733 inflight=1 chan_holder=0x0 start=288196917
+F3_SAMPLE quota=1 trial=2 sample=2 shared=6 control=0 ok=1
+F3_LOCK ticks=304 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=10 owner_state=RUNNING quota=1 used=3370807 epoch=305007657 syscall=5 locks=1 exception=1 allowance_used=2355845 inflight=1 chan_holder=0x0 start=310959709
+F3_SAMPLE quota=1 trial=2 sample=3 shared=6 control=0 ok=1
+F3_LOCK ticks=319 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=10 owner_state=RUNNING quota=1 used=191261 epoch=325007657 syscall=5 locks=1 exception=0 allowance_used=0 inflight=0 chan_holder=0x0 start=326196776
+F3_SAMPLE quota=1 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=11 inode=48
+F3_SAMPLE quota=1 trial=3 sample=1 shared=5 control=0 ok=1
+F3_LOCK ticks=361 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=11 owner_state=RUNNING quota=1 used=1845295 epoch=365712632 syscall=5 locks=1 exception=1 allowance_used=836541 inflight=1 chan_holder=0x0 start=368789840
+F3_SAMPLE quota=1 trial=3 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=6 control=0 ok=1
+F3_LOCK ticks=398 host=4 host_state=SLEEPING inode=48 chan=0x80020008 owner=11 owner_state=RUNNING quota=1 used=162879 epoch=405712632 syscall=5 locks=1 exception=0 allowance_used=0 inflight=0 chan_holder=0x0 start=406437346
+F3_SAMPLE quota=1 trial=3 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=8 files_cleanup=1
+echo F3_SHELL_POST_OK
+ls /f3-sample
+F3_SHELL_POST_OK
+$ ls: cannot open /f3-sample
+$
+global=1 virtual=1 sleep  init container=0
+global=2 virtual=2 sleep  sh container=0
+F3_RUN completed
