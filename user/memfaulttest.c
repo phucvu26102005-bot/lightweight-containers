@@ -4,12 +4,12 @@
 #include "kernel/sysinfo.h"
 #include "user/user.h"
 
-#define REQUEST_PAGES 768
-#define PROCESS_LIMIT 4
-#define PHASE_TICKS 180
-#define TIMEOUT_STATUS 43
+#define REQUEST_PAGES        768
+#define PROCESS_LIMIT        4
+#define PHASE_TICKS          180
+#define TIMEOUT_STATUS       43
 #define WATCHDOG_GRACE_TICKS 20
-#define EXEC_OK 42
+#define EXEC_OK              42
 
 enum mode { CONTROL, QUOTA, PHYSICAL, WATCHDOG };
 
@@ -38,10 +38,11 @@ sample(int id, struct sample *s)
 static void
 print_sample(const char *stage, struct sample *s)
 {
-  printf("MF_SAMPLE %s free=%lu nproc=%lu pages_used=%d proc_count=%d max_pages=%d max_proc=%d cpu_quota=%lu\n",
-         stage, s->sys.freemem / PGSIZE, s->sys.nproc,
-         s->container.pages_used, s->container.proc_count,
-         s->container.max_pages, s->container.max_proc, s->container.cpu_quota_ticks);
+  printf(
+    "MF_SAMPLE %s free=%lu nproc=%lu pages_used=%d proc_count=%d max_pages=%d max_proc=%d cpu_quota=%lu\n",
+    stage, s->sys.freemem / PGSIZE, s->sys.nproc, s->container.pages_used,
+    s->container.proc_count, s->container.max_pages, s->container.max_proc,
+    s->container.cpu_quota_ticks);
 }
 
 static void
@@ -64,7 +65,8 @@ worker(int which, int id, int gate, int output)
     // intermediate page tables available for the rollback measurement.
     char *p = sbrk(bytes);
     if (p == SBRK_ERROR || !sample(id, &grown) ||
-        grown.container.pages_used != old.container.pages_used + REQUEST_PAGES ||
+        grown.container.pages_used !=
+          old.container.pages_used + REQUEST_PAGES ||
         sbrk(-bytes) == SBRK_ERROR)
       exit(1);
   } else if (which == 2) {
@@ -85,9 +87,8 @@ worker(int which, int id, int gate, int output)
   }
 
   char *oldbreak = sbrk(0);
-  if (write(output, "R", 1) != 1 ||
-      read(gate, &signal, 1) != 1 || signal != 'P' ||
-      !sample(id, &before) ||
+  if (write(output, "R", 1) != 1 || read(gate, &signal, 1) != 1 ||
+      signal != 'P' || !sample(id, &before) ||
       write(output, &before, sizeof(before)) != sizeof(before) ||
       read(gate, &signal, 1) != 1 || signal != 'G')
     exit(1);
@@ -95,7 +96,8 @@ worker(int which, int id, int gate, int output)
 
   if (which == 1) {
     result.refused = sbrk(bytes) == SBRK_ERROR;
-    result.preserved = sentinel == 49 &&
+    result.preserved =
+      sentinel == 49 &&
       sbrk(0) == (result.refused ? oldbreak : oldbreak + bytes);
     if (!result.refused && sbrk(-bytes) == SBRK_ERROR)
       exit(1);
@@ -103,12 +105,13 @@ worker(int which, int id, int gate, int output)
     int status;
     int child = fork();
     if (child == 0)
-      exit(region[0] == 49 && region[(REQUEST_PAGES - 1) * PGSIZE] == 49 ? 0 : 1);
+      exit(region[0] == 49 && region[(REQUEST_PAGES - 1) * PGSIZE] == 49 ? 0
+                                                                         : 1);
     result.refused = child < 0;
     // A failed fork must leave no waitable child.
     int reaped = wait(&status);
-    result.preserved = region[0] == 49 &&
-      region[(REQUEST_PAGES - 1) * PGSIZE] == 49 &&
+    result.preserved =
+      region[0] == 49 && region[(REQUEST_PAGES - 1) * PGSIZE] == 49 &&
       (result.refused ? reaped == -1 : reaped == child && status == 0);
   } else if (which == 3) {
     char fd[] = {'0' + output / 10, '0' + output % 10, 0};
@@ -172,8 +175,10 @@ host_probe(void)
 static int
 run(int which, enum mode mode)
 {
-  const char *name = mode == CONTROL ? "CONTROL" : mode == QUOTA ? "QUOTA" :
-                     mode == PHYSICAL ? "PHYSICAL" : "WATCHDOG";
+  const char *name = mode == CONTROL    ? "CONTROL"
+                     : mode == QUOTA    ? "QUOTA"
+                     : mode == PHYSICAL ? "PHYSICAL"
+                                        : "WATCHDOG";
   int pressure = mode == PHYSICAL;
   int with_hog = pressure || mode == WATCHDOG;
   int reserve = which == 4 ? 0 : 512;
@@ -248,11 +253,10 @@ run(int which, enum mode mode)
     goto setup_failed;
   close(notice[1]);
   notice[1] = -1;
-  printf("MF_WATCHDOG pid=%d worker=%d hog=%d deadline_ticks=%d\n",
-         timer, victim, hog, ticks);
+  printf("MF_WATCHDOG pid=%d worker=%d hog=%d deadline_ticks=%d\n", timer,
+         victim, hog, ticks);
 
-  if (read(output[0], &ready, 1) != 1 || ready != 'R' ||
-      !sample(id, &prepared))
+  if (read(output[0], &ready, 1) != 1 || ready != 'R' || !sample(id, &prepared))
     goto setup_failed;
   print_sample("B1", &prepared);
   if (mode == QUOTA && which != 2 &&
@@ -267,7 +271,8 @@ run(int which, enum mode mode)
     print_sample("RESERVE", &inspected);
     if (pressure && (held <= 0 || inspected.sys.freemem / PGSIZE > 512))
       goto cleanup;
-    if (mode == WATCHDOG && (held != 16 || inspected.sys.freemem / PGSIZE <= 512))
+    if (mode == WATCHDOG &&
+        (held != 16 || inspected.sys.freemem / PGSIZE <= 512))
       goto setup_failed;
     if (pressure && which == 4 &&
         (write(command[1], "Z", 1) != 1 ||
@@ -275,8 +280,7 @@ run(int which, enum mode mode)
       goto setup_failed;
   }
 
-  if (!sample(id, &inspected) ||
-      write(gate[1], "P", 1) != 1 ||
+  if (!sample(id, &inspected) || write(gate[1], "P", 1) != 1 ||
       read(output[0], &before, sizeof(before)) != sizeof(before))
     goto setup_failed;
   print_sample("B2", &before);
@@ -295,15 +299,14 @@ run(int which, enum mode mode)
     if (!armed)
       goto cleanup;
   } else {
-    int expected_pages = mode == QUOTA && which != 2 ?
-                         prepared.container.pages_used : 0;
+    int expected_pages =
+      mode == QUOTA && which != 2 ? prepared.container.pages_used : 0;
     int expected_procs = mode == QUOTA && which == 2 ? 1 : PROCESS_LIMIT;
     if (before.container.pages_used != prepared.container.pages_used ||
         before.container.max_pages != expected_pages ||
         before.container.max_proc != expected_procs ||
         before.container.proc_count != 1 ||
-        before.container.cpu_quota_ticks != 0 ||
-        before.sys.nproc >= NPROC)
+        before.container.cpu_quota_ticks != 0 || before.sys.nproc >= NPROC)
       goto setup_failed;
   }
   if (mode == WATCHDOG) {
@@ -319,8 +322,8 @@ run(int which, enum mode mode)
   got_result = read(output[0], &result, sizeof(result)) == sizeof(result);
   if (got_result) {
     print_sample("B3", &result.after);
-    printf("MF_OPERATION refused=%d preserved=%d\n",
-           result.refused, result.preserved);
+    printf("MF_OPERATION refused=%d preserved=%d\n", result.refused,
+           result.preserved);
   }
   goto cleanup;
 
@@ -356,7 +359,8 @@ cleanup:
   }
   int reaped_ok = id > 0 && sample(id, &reaped);
   if (reaped_ok) {
-    print_sample(which == 4 && started && !got_result ? "B3_REAPED" : "REAPED", &reaped);
+    print_sample(which == 4 && started && !got_result ? "B3_REAPED" : "REAPED",
+                 &reaped);
     if (reaped.container.pages_used || reaped.container.proc_count)
       failed = 1;
   } else {
@@ -402,26 +406,29 @@ cleanup:
     failed = 1;
   if (mode != WATCHDOG && hog_status != 0)
     failed = 1;
-  if (mode == WATCHDOG && (!timed_out || status != -1 || hog_status != -1 || started))
+  if (mode == WATCHDOG &&
+      (!timed_out || status != -1 || hog_status != -1 || started))
     failed = 1;
   if (started && !timed_out) {
     int expect_error = mode != CONTROL;
     int lazy_death = which == 4 && expect_error && !got_result;
-    int pressure_missed = pressure &&
-      ((got_result && result.preserved && !result.refused) ||
-       (which == 3 && status == EXEC_OK));
+    int pressure_missed =
+      pressure && ((got_result && result.preserved && !result.refused) ||
+                   (which == 3 && status == EXEC_OK));
 
     if (pressure_missed || (pressure && !armed)) {
       armed = 0;
     } else if (lazy_death) {
-      if (status != -1 || !reaped_ok || reaped.sys.nproc + 1 != before.sys.nproc)
+      if (status != -1 || !reaped_ok ||
+          reaped.sys.nproc + 1 != before.sys.nproc)
         failed = 1;
     } else {
       int replaced = which == 3 && mode == CONTROL;
       int page_delta = which == 4 && !expect_error ? 1 : 0;
       if (!got_result || !result.preserved || result.refused != expect_error ||
           status != (replaced ? EXEC_OK : 0) ||
-          result.after.container.pages_used != before.container.pages_used + page_delta ||
+          result.after.container.pages_used !=
+            before.container.pages_used + page_delta ||
           result.after.container.proc_count != before.container.proc_count ||
           result.after.sys.nproc != before.sys.nproc ||
           (!page_delta && result.after.sys.freemem != before.sys.freemem))
@@ -439,13 +446,16 @@ cleanup:
                  final.container.proc_count == baseline.container.proc_count;
   if (!host_ok || !restored)
     failed = 1;
-  printf("MF_CLEANUP host=%d restored=%d worker_status=%d hog_status=%d watchdog_status=%d timeout=%d held=%d\n",
-         host_ok, restored, status, hog_status, timer_status, timed_out, held);
+  printf(
+    "MF_CLEANUP host=%d restored=%d worker_status=%d hog_status=%d watchdog_status=%d timeout=%d held=%d\n",
+    host_ok, restored, status, hog_status, timer_status, timed_out, held);
   if (pressure)
     printf("MF_PHYSICAL armed=%d started=%d result=%d evidence=GDB_REQUIRED\n",
            armed, started, got_result);
   printf("MF_RESULT M0%d mode=%s status=%s\n", which, name,
-         failed ? "FAIL" : pressure ? "INCONCLUSIVE" : "PASS");
+         failed     ? "FAIL"
+         : pressure ? "INCONCLUSIVE"
+                    : "PASS");
   return failed ? 1 : pressure ? 2 : 0;
 }
 
@@ -461,9 +471,10 @@ main(int argc, char **argv)
       exit(1);
     exit(EXEC_OK);
   }
-  if ((argc != 2 && argc != 3) || strlen(argv[1]) != 1 ||
-      argv[1][0] < '1' || argv[1][0] > '4') {
-    fprintf(2, "usage: memfaulttest {1|2|3|4} [control|quota|physical|watchdog]\n");
+  if ((argc != 2 && argc != 3) || strlen(argv[1]) != 1 || argv[1][0] < '1' ||
+      argv[1][0] > '4') {
+    fprintf(
+      2, "usage: memfaulttest {1|2|3|4} [control|quota|physical|watchdog]\n");
     exit(1);
   }
   int which = argv[1][0] - '0';
@@ -481,7 +492,9 @@ main(int argc, char **argv)
   int quota = run(which, QUOTA);
   if (control || quota) {
     if (physical)
-      printf("MF_RESULT M0%d mode=PHYSICAL status=INCONCLUSIVE reason=controls\n", which);
+      printf(
+        "MF_RESULT M0%d mode=PHYSICAL status=INCONCLUSIVE reason=controls\n",
+        which);
     exit(1);
   }
   exit(physical ? run(which, PHYSICAL) : 0);

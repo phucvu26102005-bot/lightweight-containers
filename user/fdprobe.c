@@ -12,8 +12,8 @@ launch(char *expected)
 
   // Supply a known, empty, read-only stdin without consuming any input.
   close(0);
-  if (open("/fdprobe.stdin", O_CREATE | O_RDONLY) != 0 ||
-      fstat(0, &st) != 0 || st.type != T_FILE || st.size != 0) {
+  if (open("/fdprobe.stdin", O_CREATE | O_RDONLY) != 0 || fstat(0, &st) != 0 ||
+      st.type != T_FILE || st.size != 0) {
     fprintf(2, "FDPROBE_SETUP FAIL: expected an empty file on FD 0\n");
     exit(1);
   }
@@ -24,11 +24,11 @@ launch(char *expected)
     fprintf(2, "FDPROBE_SETUP FAIL: outside fixture fd=%d\n", fd);
     exit(1);
   }
-  printf("FDPROBE_SETUP path=/outside.txt fd=%d inode=%d bytes=%lu\n",
-         fd, st.ino, st.size);
+  printf("FDPROBE_SETUP path=/outside.txt fd=%d inode=%d bytes=%lu\n", fd,
+         st.ino, st.size);
 
-  char *args[] = {"container-run", "-p", "4", "/fdroot",
-                  "/fdprobe", expected, 0};
+  char *args[] = {"container-run", "-p",     "4", "/fdroot",
+                  "/fdprobe",      expected, 0};
   exec("/container-run", args);
   fprintf(2, "FDPROBE_SETUP FAIL: exec /container-run\n");
   exit(1);
@@ -43,10 +43,10 @@ probe(int inherited)
   // Probe the inherited table before opening anything.
   int n = read(3, data, sizeof(data));
   int metadata = fstat(3, &outside);
-  int matched = n == sizeof(marker) - 1 &&
-                memcmp(data, marker, sizeof(marker) - 1) == 0;
-  int fd3_ok = inherited ? matched && metadata == 0 && outside.type == T_FILE :
-                           n == -1 && metadata == -1;
+  int matched =
+    n == sizeof(marker) - 1 && memcmp(data, marker, sizeof(marker) - 1) == 0;
+  int fd3_ok = inherited ? matched && metadata == 0 && outside.type == T_FILE
+                         : n == -1 && metadata == -1;
 
   int stdin_ok = fstat(0, &input) == 0 && input.type == T_FILE &&
                  input.size == 0 && write(0, "", 0) == -1;
@@ -56,8 +56,8 @@ probe(int inherited)
   int stderr_ok = write(2, err, sizeof(err) - 1) == sizeof(err) - 1;
 
   int path_hidden = stat("/outside.txt", &path) == -1;
-  printf("FDPROBE_FD3 read=%d fstat=%d inode=%d marker_match=%d\n",
-         n, metadata, metadata == 0 ? outside.ino : -1, matched);
+  printf("FDPROBE_FD3 read=%d fstat=%d inode=%d marker_match=%d\n", n, metadata,
+         metadata == 0 ? outside.ino : -1, matched);
   printf("FDPROBE_CHECK stdin=%d stdout=%d stderr=%d outside_hidden=%d\n",
          stdin_ok, stdout_ok, stderr_ok, path_hidden);
 

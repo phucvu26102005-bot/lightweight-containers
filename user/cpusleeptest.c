@@ -4,13 +4,13 @@
 #include "kernel/stat.h"
 #include "user/user.h"
 
-#define DIR "/f3-sample"
-#define SHARED DIR "/shared"
-#define CONTROL DIR "/control"
-#define BYTES (MAXFILE * BSIZE)
-#define REPEATS 3
-#define SAMPLES 4
-#define PERIOD 20
+#define DIR        "/f3-sample"
+#define SHARED     DIR "/shared"
+#define CONTROL    DIR "/control"
+#define BYTES      (MAXFILE * BSIZE)
+#define REPEATS    3
+#define SAMPLES    4
+#define PERIOD     20
 #define WAIT_LIMIT 40
 
 static int
@@ -44,12 +44,10 @@ holder(int id, int gate, int notify)
 
   for (int i = 0; i < SAMPLES; i++) {
     int fd = open(SHARED, O_RDONLY);
-    if (fd < 0 || read(gate, &token, 1) != 1 ||
-        write(notify, "R", 1) != 1)
+    if (fd < 0 || read(gate, &token, 1) != 1 || write(notify, "R", 1) != 1)
       exit(1);
     // fileread() retains the inode sleeplock for this entire read.
-    if (read(fd, buf, BYTES) != BYTES || buf[0] != 'F' ||
-        buf[BYTES - 1] != 'F')
+    if (read(fd, buf, BYTES) != BYTES || buf[0] != 'F' || buf[BYTES - 1] != 'F')
       exit(1);
     close(fd);
   }
@@ -102,8 +100,9 @@ trial(int quota, int number, int shared, int control, uint *peak)
       start = uptime();
       int shared_ok = fstat(shared, &st) == 0;
       elapsed = uptime() - start;
-      printf("F3_SAMPLE quota=%d trial=%d sample=%d shared=%u control=%u ok=%d\n",
-             quota, number, i, elapsed, other, shared_ok);
+      printf(
+        "F3_SAMPLE quota=%d trial=%d sample=%d shared=%u control=%u ok=%d\n",
+        quota, number, i, elapsed, other, shared_ok);
       if (elapsed > *peak)
         *peak = elapsed;
       if (!shared_ok)
@@ -115,8 +114,8 @@ trial(int quota, int number, int shared, int control, uint *peak)
   close(notify[0]);
   if (pid >= 0 && (wait(&status) != pid || status != 0))
     failed = 1;
-  int clean = cont_info(id, &info) == 0 &&
-              info.proc_count == 0 && info.pages_used == 0;
+  int clean =
+    cont_info(id, &info) == 0 && info.proc_count == 0 && info.pages_used == 0;
   printf("F3_RESULT quota=%d trial=%d peak=%u over40=%d cleanup=%d status=%s\n",
          quota, number, *peak, *peak > WAIT_LIMIT, clean,
          failed || !clean ? "FAIL" : "COMPLETE");
@@ -141,8 +140,8 @@ main(void)
     if (shared < 0 || control < 0)
       failures++;
   }
-  printf("F3_CONFIG period=%d trials=%d samples=%d bytes=%d limit=%d\n",
-         PERIOD, REPEATS, SAMPLES, (int)BYTES, WAIT_LIMIT);
+  printf("F3_CONFIG period=%d trials=%d samples=%d bytes=%d limit=%d\n", PERIOD,
+         REPEATS, SAMPLES, (int)BYTES, WAIT_LIMIT);
   if (!failures) {
     for (int quota = 0; quota <= 1; quota++) {
       for (int i = 1; i <= REPEATS; i++) {
@@ -161,7 +160,7 @@ main(void)
   unlink(CONTROL);
   struct stat st;
   int clean = unlink(DIR) == 0 && stat(DIR, &st) < 0;
-  printf("F3_DONE failures=%d peak=%u files_cleanup=%d\n",
-         failures, max_wait, clean);
+  printf("F3_DONE failures=%d peak=%u files_cleanup=%d\n", failures, max_wait,
+         clean);
   exit(failures != 0 || !clean);
 }

@@ -1,10 +1,10 @@
 #include "kernel/types.h"
 #include "user/user.h"
 
-#define PERIOD 20
+#define PERIOD   20
 #define DURATION 222
-#define REPEATS 5
-#define BATCH 5000
+#define REPEATS  5
+#define BATCH    5000
 
 static void
 worker(int ready, int gate, int result)
@@ -85,8 +85,7 @@ measure(int id, int quota, int workers, uint64 *total, uint *elapsed)
   while (read(fds[0][0], &signal, 1) == 1)
     ready++;
   close(fds[0][0]);
-  if (ready == workers &&
-      (id == 0 || cont_set_cpu(id, quota, PERIOD) == 0)) {
+  if (ready == workers && (id == 0 || cont_set_cpu(id, quota, PERIOD) == 0)) {
     armed = 1;
     start = uptime();
     deadline = start + DURATION;
@@ -139,12 +138,11 @@ main(int argc, char **argv)
   }
   quota = atoi(argv[1]);
   workers = atoi(argv[2]);
-  if ((quota != 2 && quota != 5 && quota != 10) ||
-      workers < 1 || workers > 3)
+  if ((quota != 2 && quota != 5 && quota != 10) || workers < 1 || workers > 3)
     exit(1);
 
-  printf("CPU_CONFIG quota=%d period=%d workers=%d duration=%d\n",
-         quota, PERIOD, workers, DURATION);
+  printf("CPU_CONFIG quota=%d period=%d workers=%d duration=%d\n", quota,
+         PERIOD, workers, DURATION);
   int host_failed = measure(0, 0, workers, &host, &elapsed);
   printf("CPU_HOST ticks=%u iterations=%lu status=%s\n", elapsed, host,
          host_failed ? "FAIL" : "PASS");

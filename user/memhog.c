@@ -3,9 +3,9 @@
 #include "kernel/sysinfo.h"
 #include "user/user.h"
 
-#define MAX_PAGES 32768
-#define MAX_TICKS 600
-#define RESERVE 512
+#define MAX_PAGES  32768
+#define MAX_TICKS  600
+#define RESERVE    512
 #define DEEP_TICKS 8
 
 // Upper bound for new Sv39 table pages over a contiguous batch. The
@@ -14,8 +14,7 @@ static int
 table_pages(uint64 start, int batch)
 {
   uint64 end = start + (batch - 1) * PGSIZE;
-  return (end >> 21) - ((start - 1) >> 21) +
-         (end >> 30) - ((start - 1) >> 30);
+  return (end >> 21) - ((start - 1) >> 21) + (end >> 30) - ((start - 1) >> 30);
 }
 
 static int
@@ -65,8 +64,7 @@ memhog_supervised(int input, int output)
   int held = 0;
   uint start = uptime();
 
-  if (read(input, &command, 1) != 1 ||
-      (command != 'S' && command != 'T'))
+  if (read(input, &command, 1) != 1 || (command != 'S' && command != 'T'))
     exit(1);
   int test = command == 'T';
   int cap = test ? 16 : MAX_PAGES;
@@ -112,18 +110,18 @@ main(int argc, char **argv)
   int cap = number(argv[2], MAX_PAGES);
   int ticks = number(argv[3], MAX_TICKS);
   if (target < RESERVE || cap < 1 || ticks < 1) {
-    fprintf(2, "memhog: require free-pages >= 512 and positive page/tick limits\n");
+    fprintf(
+      2, "memhog: require free-pages >= 512 and positive page/tick limits\n");
     exit(1);
   }
 
   struct sysinfo info;
   int held = 0;
   uint start = uptime();
-  int ok = grow(target, cap, start, ticks, &held) == 0 &&
-           sysinfo(&info) == 0;
+  int ok = grow(target, cap, start, ticks, &held) == 0 && sysinfo(&info) == 0;
   if (ok)
-    printf("MEMHOG target=%d held=%d remaining=%lu timeout_ticks=%d\n",
-           target, held, info.freemem / PGSIZE, ticks);
+    printf("MEMHOG target=%d held=%d remaining=%lu timeout_ticks=%d\n", target,
+           held, info.freemem / PGSIZE, ticks);
   uint elapsed = uptime() - start;
   if (ok && elapsed < (uint)ticks)
     pause(ticks - elapsed);

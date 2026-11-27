@@ -762,8 +762,8 @@ scheduler(void)
 
         swtch(&c->context, &p->context);
 
-        container_runtime_charge(p->cpu_run_owner,
-                                 p->cpu_run_start, p->cpu_run_exception);
+        container_runtime_charge(p->cpu_run_owner, p->cpu_run_start,
+                                 p->cpu_run_exception);
         p->cpu_run_exception = 0;
         p->cpu_run_owner = 0;
         p->cpu_run_start = 0;
@@ -1159,8 +1159,8 @@ kcontainer_set_cpu(int id, int quota, int period)
   if (old_quota != 0) {
     for (uint64 i = 0; i < trace.periods && i < CPU_TRACE_PERIODS; i++)
       printk("CPU_PERIOD index=%lu runtime=%lu\n", i, trace.runtime[i]);
-    printk("CPU_TRACE quota=%lu periods=%lu tail=%lu\n",
-           old_quota, trace.periods, tail);
+    printk("CPU_TRACE quota=%lu periods=%lu tail=%lu\n", old_quota,
+           trace.periods, tail);
   }
 #endif
   return 0;
@@ -1364,8 +1364,8 @@ kcontainer_enter(int id)
 
   // Finish accounting for the old container before
   // starting runtime accounting for the new container.
-  container_runtime_charge(p->cpu_run_owner,
-                           p->cpu_run_start, p->cpu_run_exception);
+  container_runtime_charge(p->cpu_run_owner, p->cpu_run_start,
+                           p->cpu_run_exception);
   p->cpu_run_exception = 0;
   p->cpu_run_owner = new;
   p->cpu_run_start = r_time();
