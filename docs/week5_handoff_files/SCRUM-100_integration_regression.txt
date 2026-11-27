@@ -1,0 +1,423 @@
+SCRUM-100 integration regression against origin/main d72e9d19287971963c2f663956f29b7536ef3c46
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+RISC-V virt, 3 harts, 128 MiB, separate fresh disk copy per group.
+Full build: make -j8 CPUS=3 kernel/kernel fs.img
+Full build fs.img SHA-256: 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+PHYSICAL: NOT RUN on the integration build; prior conclusion remains INCONCLUSIVE.
+FD regression exercises container-run with the close loop; the prior inherited-FD control used crun.
+The WATCHDOG phases here ran with RAM available and did not recreate the grace-period fault fixture.
+
+=== memquotatest ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Cusertrap(): unexpected scause 0xf pid=7
+re            sepc=0x558 stval=0x1b000
+ated lazy allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: memquotatest PASS
+
+=== forktest ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ forktest
+fork test
+fork test OK
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: forktest PASS
+
+=== pidns_test ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: pidns_test PASS
+
+=== M01 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 1
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=7 worker=6 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=15
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: M01 PASS
+
+=== M02 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=15
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: M02 PASS
+
+=== M03 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 3
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=7 worker=6 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: M03 PASS
+
+=== M04 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WMAFT_CLHADZOYG  taprigde=t5= 0wxo0r0k0e0r0=040 0h0o0g3=06-010 0d
+eadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_MWFA_TLCAHZDYO Gt aprigde=t7= 0wxo0r0k0e0r0=060 0h0o0g3=-016 0d0e0a
+dline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=6
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY tarMgFe_tW=AT0CxH0D000O0G0 0p00i0d3=0161 0w0o0r
+ker=9 hog=10 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: M04 PASS
+
+=== forkbombtest ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=5
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=10
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=15
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=20
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=25
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=30
+FORK_SAMPLE: proc=6 limit=8 pages=24
+HOST_PROGRESS: tick=35
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=40
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=45
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=50
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=55
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=60
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=65
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=70
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=75
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: forkbombtest PASS
+
+=== FD isolation and launcher cleanup ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch closed
+FDPROBE_SETUP path=/outside.txt fd=3 inode=53 bytes=22
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=-1 fstat=-1 inode=-1 marker_match=0
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=closed status=PASS
+container-run: container 1 destroyed
+$ echo invalid-executable > /fdroot/bad
+$ container-run /fdroot /bad
+container-run: exec '/bad' failed in container 1
+container-run: container 1 destroyed
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$
+
+Result: FD isolation and launcher cleanup PASS

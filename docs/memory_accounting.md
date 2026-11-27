@@ -208,3 +208,52 @@ Chi tiết triển khai và kết quả kiểm thử:
 
 - docs/Scrum94_handoff.md
 - docs/test_evidence/scrum94_memory_quota.log
+
+## 9. D16 — Thiết kế fault injection bộ nhớ vật lý (SCRUM-100.1)
+
+Dùng một tiến trình `memhog` trong host xv6 để giữ trang vật lý thật, rồi kích hoạt từng đường lỗi trong một container riêng. Môi trường dự kiến là QEMU 3 hart, RAM 128 MiB, ảnh đĩa thử nghiệm riêng và một ca hoạt động tại một thời điểm. Đây là thiết kế cho giai đoạn triển khai tiếp theo.
+
+### 9.1. API và điểm quan sát
+
+- API user là `int sysinfo(struct sysinfo *)`, syscall 28. Cấu trúc trong `kernel/sysinfo.h` có hai trường `uint64`: `freemem` (byte) và `nproc` (slot). Thành công trả 0. `copyout()` thất bại trả -1. Dùng bộ đệm kết quả đã chạm trang từ lúc chuẩn bị, vì `copyout()` vào vùng lazy có thể tự cấp trang.
+- `kfreemem()` duyệt `kmem.freelist` dưới `kmem.lock` và trả số node × 4096. Mỗi node là một trang vật lý trống trong allocator xv6. `kalloc()` trả 0 khi freelist rỗng tại thời điểm lấy lock. Đếm số trang trống bằng `freemem / 4096`. Gọi ở các mốc đồng bộ và sau một batch cấp phát để tránh duyệt freelist quá thường xuyên dưới áp lực.
+- `knproc()` đếm từng slot khác `UNUSED` dưới khóa của slot, gồm cả zombie chưa reap. `sysinfo()` đọc bộ nhớ và số slot ở hai thời điểm, còn `cont_info()` lấy `pages_used` và `proc_count` dưới lock container. Đối chiếu khi các tiến trình thử nghiệm đã dừng ở barrier. `pages_used` tính các trang user đã map, kể cả stack guard. `freemem` còn phản ánh page table, trapframe, pipe và các cấp phát kernel khác.
+
+### 9.2. Tạo áp lực và hiệu chỉnh mức dự phòng
+
+1. Supervisor host tạo trước pipe điều khiển, watchdog, `memhog` và tiến trình thử nghiệm. Chuẩn bị vùng nhớ kết quả, biến status cho `wait()`, file ELF và argv hợp lệ trước khi tăng áp lực. Watchdog được fork trước, dùng thời hạn theo `uptime()` và chỉ giữ tài nguyên cần để dừng ca thử.
+2. `memhog` thuộc container host, dùng `sbrk()` eager theo batch, chẳng hạn 256 trang khi còn xa mức đích. Sau mỗi lần thành công ghi qua con trỏ `volatile` vào mỗi trang mới để xác nhận trang đã chạm; ghi nhận lượng thực tế đã giữ và giữ nguyên vùng nhớ trong khi chờ lệnh qua pipe. Gần mức đích giảm dần batch đến một trang. Chừa thêm chỗ cho page-table page tại ranh giới mapping và đo lại sau mỗi bước cuối. Theo dõi break ban đầu và tổng số byte tăng thành công, dùng `sbrk(-n)` để nhả một phần hoặc toàn bộ vùng đã thêm. `exit()` và `wait()` là bước thu hồi cuối.
+3. Bắt đầu hiệu chỉnh với **512 trang trống (2 MiB)** khi đã dựng xong fixture. Đo chi phí của ca thành công khi RAM dư, gồm cả metadata, rồi chọn số trang trống thấp hơn nhu cầu đỉnh của thao tác đích nhưng đủ cho thao tác điều khiển và các bước setup cần đi qua. Với eager và fork có thể tăng số trang của request hoặc image cha. Với exec có thể dùng ELF hợp lệ có BSS lớn để tăng nhu cầu RAM mà vẫn giữ dự phòng. Mức 512 trang là điểm khởi đầu cần kiểm chứng, không phải số đo đã xác nhận.
+4. Chỉ hạ xuống dưới mức dự phòng trong cửa sổ ngắn đã được watchdog bảo vệ cho ca cần cạn sạch, đặc biệt lazy fault. Tiến trình, pipe, stack và buffer báo trạng thái phải đã resident. Không phụ thuộc vào fork, exec, mở pipe mới hay chạm vùng lazy của supervisor trong cửa sổ này. Nếu không đạt mức RAM đích, không thể quan sát được phản hồi hoặc quá thời hạn, kết thúc vòng đo và trả RAM trước khi phân loại kết quả.
+5. Đường cleanup bình thường gửi lệnh nhả RAM, đóng pipe và reap các child. Khi thấy lỗi hoặc timeout, watchdog có thể kill `memhog` bằng PID toàn cục để thoát áp lực. Supervisor reap rồi mới lấy số liệu cuối; khi thử kill supervisor thì watchdog vẫn phải có khả năng kill `memhog` độc lập và tiến trình mồ côi phải được `init` thu hồi. Nếu guest mất tiến triển và watchdog không chạy được, dùng timeout phía host để dừng QEMU và giữ transcript. Khởi động lại là cách phục hồi phiên thử, và không được tính là chứng cứ cleanup trong guest.
+
+### 9.3. Ma trận lỗi và phân loại nguyên nhân
+
+Chạy mỗi đường ít nhất ba lượt độc lập. Trước hết chạy đối chứng cùng thao tác khi RAM dư. Trong ca vật lý đặt `max_pages=0`, quota CPU không giới hạn và chừa đủ `max_proc` cho fork. Xác nhận `nproc < NPROC` tại barrier, còn PID khả dụng trong namespace mới, đường dẫn ELF và argv hợp lệ, địa chỉ đích trong heap hợp lệ. Nếu dùng nhiều container qua các lượt, reboot theo nhóm để tránh hết slot descriptor do vòng đời container hiện tại. Chạy thêm đối chứng với RAM dư và giới hạn `max_pages` thấp, hoặc `max_proc` đã đầy cho ca fork, mỗi lần đổi đúng yếu tố cần phân biệt.
+
+| Ca | Cách kích hoạt | Kết quả và bằng chứng cần thu |
+|---|---|---|
+| `sbrk` eager | Gọi `sbrk(n)` với số trang lớn hơn RAM trống đã chốt, break và kích thước hợp lệ. Ưu tiên để cấp được một phần trước khi lỗi. Lặp riêng trong vùng page table đã có và tại ranh giới cần page table mới nếu muốn kiểm tra cả hai điểm. | `growproc()` trả lỗi và user nhận `SBRK_ERROR`. `sbrk(0)` giữ break cũ, dữ liệu cũ nguyên vẹn, `pages_used` và `proc_count` về mức trước thao tác. `uvmalloc()` gỡ các leaf đã map, `uvmalloc_accounted()` trả reservation. |
+| `fork` | Chuẩn bị parent với nhiều trang đã chạm. Đặt RAM trống đủ cho trapframe và page table ban đầu nhưng thấp hơn số trang cần copy. Ca cạn sâu có thể kiểm tra riêng lỗi tạo trapframe/page table. | `fork()` trả -1, dữ liệu cha giữ nguyên, số slot và quota về mức trước gọi. Xác nhận không xuất hiện child mới. `uvmcopy()` gỡ bản sao dở, `uvmcopy_accounted()` trả reservation và `kfork()` hoàn tác slot/giải phóng phần dựng child. |
+| `exec` | Dùng ELF và argv đã chạy thành công ở đối chứng. Chừa RAM cho trang tạm argv trong `sys_exec()` và page table mới, rồi chọn ELF có segment/BSS hoặc stack khiến image mới không thể cấp đủ khi vẫn giữ image cũ. | `exec()` trả -1, chương trình cũ phát marker và xác nhận dữ liệu gốc còn nguyên. `kexec()` đi qua nhánh `bad` để dọn image tạm, `sys_exec()` trả trang argv. `pages_used` và `proc_count` giữ mức của image cũ. Lỗi ở argv và lỗi đang dựng image được ghi riêng. |
+| Lazy page fault | Worker tạo vùng bằng `sbrklazy()` trước khi tăng áp lực và xác nhận chưa tăng `pages_used`. Chừa barrier với địa chỉ chủ đích chưa map. Hạ RAM trống xuống 0 trong cửa sổ ngắn rồi cho worker ghi trực tiếp bằng CPU vào trang hợp lệ đó. Có thể tạo một ca khác với một trang vật lý trống và mapping cần thêm page-table page. | `vmfault()` trả 0 nếu cấp trang hoặc map thất bại và hoàn tác reservation. Fault từ user mode bị đánh dấu killed; supervisor thấy `wait()` trả đúng PID và status -1; marker sau phép ghi vắng mặt. Reap xong, `pages_used=0` và `proc_count=0` cho container chỉ chứa worker đó. Sau khi nhả áp lực, thử cùng thao tác trong ca đối chứng và xác nhận trang được chạm thành công. |
+
+Bộ đếm RAM thấp, ca đối chứng và giá trị trả về giúp phân loại nguyên nhân. Khi cần xác nhận một **call site cụ thể** đã nhận `kalloc() == 0`, dùng GDB trong một phiên QEMU chẩn đoán riêng để ghi đường trả lỗi và stack của tiến trình đích. Đặc biệt, `walk()` cũng có thể hết RAM khi dựng page table. Nếu chỉ thấy `-1` với nhiều đường lỗi còn khả dĩ, ghi **INCONCLUSIVE** cho call site. Lỗi chỉ xuất hiện do `max_pages` hoặc `max_proc` đầy trong ca RAM dư thuộc nhóm quota/slot. Không tính các ca đó là bằng chứng physical exhaustion.
+
+### 9.4. Mốc đo, cleanup và tiêu chí kết luận
+
+Ghi `sysinfo.freemem`, `sysinfo.nproc`, `cont_info.pages_used`, `cont_info.proc_count`, các giới hạn áp dụng, break hoặc marker liên quan, PID/status, thời hạn và số trang `memhog` đang giữ tại từng mốc:
+
+- **B0:** Guest rảnh trước khi tạo fixture.
+- **B1:** Fixture và worker đã sẵn sàng, trước khi giữ RAM.
+- **B2:** Áp lực ổn định ngay trước thao tác thử. Lấy lại mẫu nếu có hoạt động ngoài ca thử.
+- **B3:** Ngay sau khi syscall lỗi hoặc sau khi reap worker lazy, trong khi `memhog` vẫn giữ áp lực.
+- **B4:** Sau khi nhả áp lực, đóng pipe, thu hồi worker/supervisor/watchdog theo cấu trúc cha–con, dọn fixture và để guest trở lại trạng thái đo ở B0. Chụp `cont_info()` từ host sau reap để kiểm tra bộ đếm container về 0.
+
+So B2 với B3 để kiểm rollback tức thời và B0 với B4 để kiểm rò rỉ. Trong eager hoặc lazy, nếu `walk()` đã tạo page table trung gian trước khi lỗi, các đường rollback leaf hiện tại có thể để bảng trung gian tồn tại trong image đang sống đến lúc `freewalk()`. Chặn yếu tố này trong ca đối chứng bằng cách dùng vùng mapping đã có hoặc đo và giải thích riêng. Yêu cầu thu hồi toàn bộ trang của fixture sau khi image được thu hồi. Bất kỳ chênh lệch ở B4 phải được truy nguyên, và nên đo baseline idle nhiều lần để phân biệt nhiễu với thất thoát.
+
+- **PASS:** Quan sát được lỗi vật lý theo ca đã định, kết quả syscall hoặc trạng thái exit đúng, image/break còn nguyên ở ca cần rollback, và tất cả counter trở về mức mong đợi sau cleanup. Ca đối chứng thành công khi bỏ áp lực hoặc có kết quả quota/slot riêng đúng dự kiến. Lặp cả cleanup khi thao tác thành công, khi thao tác lỗi và khi kill `memhog` hoặc worker. Guest còn phản hồi và làm được một cấp phát bình thường sau khi nhả RAM.
+- **FAIL:** Kernel panic, guest mất tiến triển đến timeout, lỗi ở đối chứng hợp lệ, rollback làm sai break/image, process không được reap, reservation/slot còn sót hoặc số trang vật lý trống hụt sau cleanup mà không giải thích được.
+- **INCONCLUSIVE:** Áp lực chưa đủ, có nhiễu cấp phát, chạm giới hạn quota/slot ngoài dự kiến hoặc chưa phân biệt được vị trí lỗi. Lưu số đo và hiệu chỉnh lại mức RAM hoặc fixture trước khi kết luận.
+
+Rủi ro chính là thiếu RAM cho chính kênh điều khiển, mẫu global thay đổi giữa hai phép đọc, chi phí page table ở ranh giới, và việc argv/image cũ và mới cùng chiếm RAM trong exec. D16 chốt phương pháp đo, không áp dụng kết quả giả định cho T07–T09. Triển khai `memhog`, harness và chạy stress thuộc bước tiếp theo.

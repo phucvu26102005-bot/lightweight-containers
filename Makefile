@@ -119,6 +119,16 @@ $U/usys.S : $U/usys.pl
 $U/usys.o : $U/usys.S
 	$(CC) $(CFLAGS) -c -o $U/usys.o $U/usys.S
 
+# Embed the supervised hog only in memfaulttest. The standalone binary
+# accepts a positive reserve and has no control-pipe entry point.
+$U/memhog_harness.o: $U/memhog.c
+	$(CC) $(CFLAGS) -DMEMHOG_HARNESS -c -o $@ $<
+
+$U/_memfaulttest: $U/memfaulttest.o $U/memhog_harness.o $(ULIB) $U/user.ld
+	$(LD) $(LDFLAGS) -T $U/user.ld -o $@ $(filter %.o,$^)
+	$(OBJDUMP) -S $@ > $U/memfaulttest.asm
+	$(OBJDUMP) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $U/memfaulttest.sym
+
 $U/_forktest: $U/forktest.o $(ULIB)
 	# forktest has less library code linked in - needs to be small
 	# in order to be able to max out the proc table.
@@ -136,6 +146,7 @@ mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 
 UPROGS=\
 	$U/_container-run\
+	$U/_fdprobe\
 	$U/_bench_proc\
 	$U/_bench_mem\
 	$U/_bench_cpu\
@@ -162,6 +173,8 @@ UPROGS=\
 	$U/_sync\
 	$U/_hello\
 	$U/_memquotatest \
+	$U/_memhog \
+	$U/_memfaulttest \
 	$U/_ctest\
 	$U/_pidns_test\
 	$U/_chroottest\

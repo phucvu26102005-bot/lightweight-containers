@@ -14,7 +14,8 @@
 ## 2. Quy ước đánh giá
 
 - PASS: Đạt yêu cầu trong phạm vi đã kiểm thử.
-- PARTIAL PASS: Đạt một phần yêu cầu, còn hạn chế.
+- PARTIAL: Đã kiểm chứng một phần tiêu chí.
+- INCONCLUSIVE: Chưa đủ bằng chứng để kết luận.
 - FAIL: Đã thực hiện kiểm thử nhưng không đạt.
 - BLOCKED: Chưa thể hoàn thành do thiếu chức năng.
 - NOT RUN: Chưa thực hiện kiểm thử.
@@ -25,13 +26,13 @@
 |---|---|---|---|
 | T01 | Khởi động hệ điều hành | PASS | scrum97_final_build.log |
 | T02 | Thực thi chương trình user | PASS | scrum97_final_build.log |
-| T03 | Cách ly không gian PID | PASS | scrum97_final_cpu_pid.log |
+| T03 | Cách ly không gian PID | PASS | scrum97_final_cpu_pid.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
 | T04 | Giới hạn số lượng tiến trình | PASS | scrum97_final_build.log |
 | T05 | Thu hồi quota tiến trình | PASS | scrum97_final_build.log |
-| T06 | Ngăn chặn fork bomb có giới hạn | PASS | scrum97_T06_forkbomb.log |
-| T07 | Cấp phát RAM dưới giới hạn | PASS | scrum94_memory_quota.log |
-| T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | scrum94_memory_quota.log |
-| T09 | Thu hồi bộ nhớ và rollback | PASS | scrum94_memory_quota.log |
+| T06 | Ngăn chặn fork bomb có giới hạn | PASS | scrum97_T06_forkbomb.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T07 | Cấp phát RAM dưới giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL INCONCLUSIVE | [Regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
 | T10 | Giới hạn thời gian CPU | PASS | [Regression SCRUM-99](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 | T11 | Làm mới quota CPU theo chu kỳ | PASS | [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
 | T12 | An toàn CPU trên nhiều hart | PASS trong phạm vi soft quota đã kiểm thử | [F3](week5_handoff_files/SCRUM-99_integration_regression.txt), [ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
@@ -39,6 +40,7 @@
 | T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 | T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log, [lifetest trên bản tích hợp](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 | T16 | Kiểm thử hồi quy xv6 | PASS | scrum97_final_usertests.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
+| SCRUM-100.4 | Đóng FD kế thừa từ 3 trở lên qua `container-run` | PASS trong phạm vi launcher | [Regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
 
 Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại tuần 5 có liên kết riêng trong bảng.
 
@@ -66,6 +68,8 @@ Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại t
 - Bộ nhớ trở về 0 sau khi container kết thúc.
 - Kết quả: 0 failures.
 
+SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG của M01–M04. PHYSICAL giữ trạng thái INCONCLUSIVE vì thiếu dấu vết trực tiếp từ allocator.
+
 ### T10–T12 – Giới hạn CPU
 
 - Thay thế cơ chế đếm timer interrupt bằng runtime accounting.
@@ -86,8 +90,7 @@ Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại t
 - Root test: 0 failures.
 - Permission test: 0 failures.
 
-File descriptor được mở trước khi chroot vẫn có thể sử dụng.
-Đây là giới hạn của cơ chế cách ly hiện tại.
+`container-run` đóng FD 3 đến `NOFILE-1` sau `cont_enter()` và trước `exec()`. FD 0–2 vẫn được kế thừa. Thay đổi áp dụng cho workload qua launcher.
 
 ### T14 – Nhiều container đồng thời
 
@@ -130,11 +133,12 @@ HOST_OK
 
 ## 5. Thống kê
 
-- Tổng số test: 16.
+- Tổng số mục kiểm thử: 17.
 - PASS: 16.
-- Tỷ lệ PASS: 100% trong phạm vi từng mục kiểm thử.
+- PARTIAL: 1 (T09).
+- Tỷ lệ PASS: 94,12% trong phạm vi từng mục kiểm thử.
 
-Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10–T12 của SCRUM-99. Chỉ các mục có bằng chứng tích hợp mới được xem là đã chạy lại trên nhánh mới.
+Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10–T12 của SCRUM-99 và phạm vi bổ sung của SCRUM-100. Chỉ các mục có bằng chứng tích hợp mới được xem là đã chạy lại trên nhánh mới.
 
 ## 6. Hạn chế còn tồn tại
 
@@ -142,7 +146,7 @@ Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10
 - Có thể vượt ngân sách CPU trên nhiều hart.
 - Tiến trình giữ inode sleeplock có thể bị throttle khi hết allowance. Ngưỡng 40 tick của F3 áp dụng cho các workload đã chạy.
 - T15 lifecycle destroy/reuse đã triển khai và kiểm thử; xem log SCRUM98.
-- Chưa thực hiện đầy đủ fault injection khi hết RAM.
+- Physical OOM của M01–M04 còn thiếu bằng chứng allocator theo D16.
 - `container-run` có tạo, dọn tự động, giữ bằng `-k`, hủy bằng `-d`, và liệt kê slot trống bằng `-l`; S1–S10 được ghi trong bằng chứng SCRUM98.
 
 ## 7. Kết luận
@@ -154,3 +158,5 @@ cách ly thư mục gốc, giới hạn RAM và giới hạn CPU
 Hệ thống đã đạt phần lớn mục tiêu kỹ thuật tuần 4.
 
 T10–T12 đã được chạy lại trên nhánh tích hợp. CPU quota vẫn là soft quota.
+
+SCRUM-100 giữ trạng thái PARTIAL. Xem [báo cáo bàn giao](week5_handoff_files/SCRUM-100_handoff.md).

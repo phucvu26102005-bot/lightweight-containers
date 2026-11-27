@@ -1,0 +1,82 @@
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img
+QEMU 128 MiB, -smp 3; fresh cloned fs.img per boot
+Workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c
+
+/tmp/scrum100.2.igtCfl/kernel/kernel:     file format elf64-littleriscv
+
+
+Disassembly of section .text:
+
+0000000080000ac2 <kalloc>:
+    80000ac2:	1101                	addi	sp,sp,-32
+    80000ac4:	ec06                	sd	ra,24(sp)
+    80000ac6:	e822                	sd	s0,16(sp)
+    80000ac8:	e426                	sd	s1,8(sp)
+    80000aca:	1000                	addi	s0,sp,32
+    80000acc:	00010497          	auipc	s1,0x10
+    80000ad0:	07448493          	addi	s1,s1,116 # 80010b40 <kmem>
+    80000ad4:	8526                	mv	a0,s1
+    80000ad6:	0f8000ef          	jal	80000bce <acquire>
+    80000ada:	6c84                	ld	s1,24(s1)
+    80000adc:	c485                	beqz	s1,80000b04 <kalloc+0x42>
+    80000ade:	609c                	ld	a5,0(s1)
+    80000ae0:	00010517          	auipc	a0,0x10
+    80000ae4:	06050513          	addi	a0,a0,96 # 80010b40 <kmem>
+    80000ae8:	ed1c                	sd	a5,24(a0)
+    80000aea:	16c000ef          	jal	80000c56 <release>
+    80000aee:	6605                	lui	a2,0x1
+    80000af0:	4595                	li	a1,5
+    80000af2:	8526                	mv	a0,s1
+    80000af4:	19a000ef          	jal	80000c8e <memset>
+    80000af8:	8526                	mv	a0,s1
+    80000afa:	60e2                	ld	ra,24(sp)
+    80000afc:	6442                	ld	s0,16(sp)
+    80000afe:	64a2                	ld	s1,8(sp)
+    80000b00:	6105                	addi	sp,sp,32
+    80000b02:	8082                	ret
+    80000b04:	00010517          	auipc	a0,0x10
+    80000b08:	03c50513          	addi	a0,a0,60 # 80010b40 <kmem>
+    80000b0c:	14a000ef          	jal	80000c56 <release>
+    80000b10:	b7e5                	j	80000af8 <kalloc+0x36>
+
+
+=== M01 repeat 1 ===
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum100.2.igtCfl/run-1-1.img]?
+
+RUN ERROR: EOF: End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x7c658be36cf0>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-1-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars):
+
+=== M02 repeat 1 ===
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: Failed to bind socket to /tmp/scrum100.2.igtCfl/gdb.sock: Operation not permitted
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: gdbstub: couldn't create chardev
+
+RUN ERROR: EOF: End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x7c658c03bc50>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-2-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars):
+
+=== M03 repeat 1 ===
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: Failed to bind socket to /tmp/scrum100.2.igtCfl/gdb.sock: Operation not permitted
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: gdbstub: couldn't create chardev
+
+RUN ERROR: EOF: End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x7c658bcf8b90>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-3-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars):
+
+=== M04 repeat 1 ===
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: Failed to bind socket to /tmp/scrum100.2.igtCfl/gdb.sock: Operation not permitted
+qemu-system-riscv64: -gdb unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off: gdbstub: couldn't create chardev
+
+RUN ERROR: EOF: End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x7c658bcf9090>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-4-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars):
+Final workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c

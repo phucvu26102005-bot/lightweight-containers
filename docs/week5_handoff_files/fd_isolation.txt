@@ -1,0 +1,126 @@
+SCRUM-100.4 FD isolation, QEMU 128 MiB, 3 harts
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+Build each image: make clean; make -j8 CPUS=3 kernel/kernel fs.img
+Baseline variant removes only the close loop in a temporary copy of crun.c.
+Identical kernel/kernel SHA256: 58129f30de35c41a110a102de0f87267aa977c784479e87c36e8e754f212fa9f
+Identical user/_fdprobe SHA256: d0d60ea496cc9ef057e98ea9a9dfd7715cc8cc2377d478e254a3b21cd446c097
+Workspace image SHA256 before: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+
+=== INHERITED ===
+crun SHA256: 8f7bd8790ced99556805ce353cee4a98db682db22b79e98dbdd427bf095ec61e
+test image: /tmp/scrum100.4.kgQYga/inherited/fs.img
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch inherited
+FDPROBE_SETUP path=/outside.txt fd=3 inode=52 bytes=22
+=== CONTAINER RUN TOOL ===
+CRUN_CREATED: id=1
+CRUN_CONFIGURED
+CRUN_INFO: id=1 active=1
+CRUN_PROC: used=0 limit=4
+CRUN_MEM: used=0 limit=0 pages
+CRUN_CPU: quota=0 period=20
+CRUN_ENTERED: id=1 pid=1
+CRUN_EXEC: /fdprobe
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=22 fstat=0 inode=52 marker_match=1
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=inherited status=PASS
+CRUN_EXIT: status=0
+CRUN_INFO: id=1 active=1
+CRUN_PROC: used=0 limit=4
+CRUN_MEM: used=0 limit=0 pages
+CRUN_CPU: quota=0 period=20
+CRUN_RECOVERY: proc=0 pages=0
+CRUN_NOTE: container slot remains allocated
+=== CRUN SUCCESS ===
+$ rm /fdroot/fdprobe /fdroot /outside.txt /fdprobe.stdin
+$ ls /fdroot
+ls: cannot open /fdroot
+$ ls /outside.txt
+ls: cannot open /outside.txt
+$ ls /fdprobe.stdin
+ls: cannot open /fdprobe.stdin
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo FDPROBE_HOST_SHELL_ALIVE
+FDPROBE_HOST_SHELL_ALIVE
+$ Host assertions for inherited: PASS
+
+=== CLOSED ===
+crun SHA256: 622f7abd0ed3048e3d334b8139d4c19f8b4ac1e0fb0ff5b239f3179a3d4f01dc
+test image: /tmp/scrum100.4.kgQYga/closed/fs.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch closed
+FDPROBE_SETUP path=/outside.txt fd=3 inode=52 bytes=22
+=== CONTAINER RUN TOOL ===
+CRUN_CREATED: id=1
+CRUN_CONFIGURED
+CRUN_INFO: id=1 active=1
+CRUN_PROC: used=0 limit=4
+CRUN_MEM: used=0 limit=0 pages
+CRUN_CPU: quota=0 period=20
+CRUN_ENTERED: id=1 pid=1
+CRUN_EXEC: /fdprobe
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=-1 fstat=-1 inode=-1 marker_match=0
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=closed status=PASS
+CRUN_EXIT: status=0
+CRUN_INFO: id=1 active=1
+CRUN_PROC: used=0 limit=4
+CRUN_MEM: used=0 limit=0 pages
+CRUN_CPU: quota=0 period=20
+CRUN_RECOVERY: proc=0 pages=0
+CRUN_NOTE: container slot remains allocated
+=== CRUN SUCCESS ===
+$ rm /fdroot/fdprobe /fdroot /outside.txt /fdprobe.stdin
+$ ls /fdroot
+ls: cannot open /fdroot
+$ ls /outside.txt
+ls: cannot open /outside.txt
+$ ls /fdprobe.stdin
+ls: cannot open /fdprobe.stdin
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo FDPROBE_HOST_SHELL_ALIVE
+FDPROBE_HOST_SHELL_ALIVE
+$ Host assertions for closed: PASS
+
+Workspace image SHA256 after: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+RESULT PASS: policy delta observed; guest and image cleanup verified.

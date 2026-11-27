@@ -416,6 +416,10 @@ main(int argc, char *argv[])
       fprintf(2, "container-run: cont_enter failed for container %d\n", cid);
       exit(1);
     }
+    // Keep standard I/O and close other inherited descriptors before exec.
+    for (int fd = 3; fd < NOFILE; fd++)
+      close(fd);
+
     // Execute command within container root
     exec(cmd, child_argv);
     fprintf(2, "container-run: exec '%s' failed in container %d\n", cmd, cid);

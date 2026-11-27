@@ -1,0 +1,228 @@
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img
+QEMU 128 MiB, -smp 3; fresh cloned fs.img per boot
+Workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c
+
+/tmp/scrum100.2.igtCfl/kernel/kernel:     file format elf64-littleriscv
+
+
+Disassembly of section .text:
+
+0000000080000ac2 <kalloc>:
+    80000ac2:	1101                	addi	sp,sp,-32
+    80000ac4:	ec06                	sd	ra,24(sp)
+    80000ac6:	e822                	sd	s0,16(sp)
+    80000ac8:	e426                	sd	s1,8(sp)
+    80000aca:	1000                	addi	s0,sp,32
+    80000acc:	00010497          	auipc	s1,0x10
+    80000ad0:	07448493          	addi	s1,s1,116 # 80010b40 <kmem>
+    80000ad4:	8526                	mv	a0,s1
+    80000ad6:	0f8000ef          	jal	80000bce <acquire>
+    80000ada:	6c84                	ld	s1,24(s1)
+    80000adc:	c485                	beqz	s1,80000b04 <kalloc+0x42>
+    80000ade:	609c                	ld	a5,0(s1)
+    80000ae0:	00010517          	auipc	a0,0x10
+    80000ae4:	06050513          	addi	a0,a0,96 # 80010b40 <kmem>
+    80000ae8:	ed1c                	sd	a5,24(a0)
+    80000aea:	16c000ef          	jal	80000c56 <release>
+    80000aee:	6605                	lui	a2,0x1
+    80000af0:	4595                	li	a1,5
+    80000af2:	8526                	mv	a0,s1
+    80000af4:	19a000ef          	jal	80000c8e <memset>
+    80000af8:	8526                	mv	a0,s1
+    80000afa:	60e2                	ld	ra,24(sp)
+    80000afc:	6442                	ld	s0,16(sp)
+    80000afe:	64a2                	ld	s1,8(sp)
+    80000b00:	6105                	addi	sp,sp,32
+    80000b02:	8082                	ret
+    80000b04:	00010517          	auipc	a0,0x10
+    80000b08:	03c50513          	addi	a0,a0,60 # 80010b40 <kmem>
+    80000b0c:	14a000ef          	jal	80000c56 <release>
+    80000b10:	b7e5                	j	80000af8 <kalloc+0x36>
+
+
+=== M01 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 1
+MF_START M01
+MF_PHASE M01 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M01 mode=control confirmed=0 status=OK
+MF_PHASE M01 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M01 mode=quota confirmed=0 status=OK
+MF_PHASE M01 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+
+RUN ERROR: TIMEOUT: Timeout exceeded.
+<pexpect.pty_spawn.spawn object at 0x7856a927ecf0>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-diag-1-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars): 'ota=0\r\n'
+before (la
+s_sstatus (x=2) at kernel/riscv.h:67
+67	  __asm__ __volatile__("csrs sstatus, %0" ::"rK"(x) : "memory");
+Breakpoint 1 at 0x80000b10: file kernel/kalloc.c, line 79.
+GDB armed
+/tmp/scrum100.2.igtCfl/trace.gdb:12: Error in sourced command file:
+Remote communication error.  Target disconnected: error while writing: Broken pipe.
+
+
+=== M02 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2
+MF_START M02
+MF_PHASE M02 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M02 mode=control confirmed=0 status=OK
+MF_PHASE M02 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=6
+MF_RESULT M02 mode=quota confirmed=0 status=OK
+MF_PHASE M02 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+
+RUN ERROR: TIMEOUT: Timeout exceeded.
+<pexpect.pty_spawn.spawn object at 0x7856a9140a50>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'/tmp/scrum100.2.igtCfl/kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=/tmp/scrum100.2.igtCfl/run-diag-2-1.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-gdb', b'unix:/tmp/scrum100.2.igtCfl/gdb.sock,server=on,wait=off']
+buffer (last 100 chars): 'ota=0\r\n'
+before (la
+s_sstatus (x=2) at kernel/riscv.h:67
+67	  __asm__ __volatile__("csrs sstatus, %0" ::"rK"(x) : "memory");
+Breakpoint 1 at 0x80000b10: file kernel/kalloc.c, line 79.
+GDB armed
+/tmp/scrum100.2.igtCfl/trace.gdb:12: Error in sourced command file:
+Remote communication error.  Target disconnected: error while writing: Broken pipe.
+
+
+=== M03 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 3
+MF_START M03
+MF_PHASE M03 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_EXEC_NEW_IMAGE
+MF_SAMPLE REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=42 held=0 victim_pid=4
+MF_RESULT M03 mode=control confirmed=0 status=OK
+MF_PHASE M03 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE BM2F _fErXeEe=30980 nproc=4 pC_ageOLs_Du_seIMAGE pdr=773 proc_count=1 max_pages=773 max_peserrvoce=d4= 1c
+pu_quota=0
+MF_SAMPLE B3 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M03 mode=quota confirmed=0 status=FAIL
+MF_RESULT M03 mode=physical status=INCONCLUSIVE
+MF_DONE M03 control=0 quota=1 physical=2
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$ s_sstatus (x=2) at kernel/riscv.h:67
+67	  __asm__ __volatile__("csrs sstatus, %0" ::"rK"(x) : "memory");
+Breakpoint 1 at 0x80000b10: file kernel/kalloc.c, line 79.
+GDB armed
+/tmp/scrum100.2.igtCfl/trace.gdb:12: Error in sourced command file:
+Remote communication error.  Target disconnected: error while writing: Broken pipe.
+
+
+=== M04 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 4
+MF_START M04
+MF_PHASE M04 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30979 nproc=4 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M04 mode=control confirmed=0 status=OK
+MF_PHASE M04 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=5
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=0 victim_pid=5
+MF_RESULT M04 mode=quota confirmed=0 status=OK
+MF_PHASE M04 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=0 held=13056 remaining=17889 start=75 timeout_ticks=120
+MF_SAMPLE ARMED free=17911 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=19106 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=1 held=13056 victim_pid=6
+MF_RESULT M04 mode=physical confirmed=0 status=INCONCLUSIVE
+MF_DONE M04 control=0 quota=0 physical=2
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$ s_sstatus (x=2) at kernel/riscv.h:67
+67	  __asm__ __volatile__("csrs sstatus, %0" ::"rK"(x) : "memory");
+Breakpoint 1 at 0x80000b10: file kernel/kalloc.c, line 79.
+GDB armed
+/tmp/scrum100.2.igtCfl/trace.gdb:12: Error in sourced command file:
+Remote communication error.  Target disconnected: error while writing: Broken pipe.
+
+Final workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c

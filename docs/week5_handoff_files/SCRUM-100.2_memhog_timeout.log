@@ -1,0 +1,21 @@
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memhog 512 1024 15
+MEMHOG target=512 held=1024 remaining=31507 start=6 timeout_ticks=15
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$

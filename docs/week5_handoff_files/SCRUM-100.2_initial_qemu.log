@@ -1,0 +1,511 @@
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img
+QEMU 128 MiB, -smp 3; fresh cloned fs.img per boot
+Workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c
+
+=== M01 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1
+MF_START M01
+MF_PHASE M01 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M01 mode=control confirmed=0 status=OK
+MF_PHASE M01 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M01 mode=quota confirmed=0 status=OK
+MF_PHASE M01 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=30397 remaining=512 start=32 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=1294 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=30397 victim_pid=6
+MF_RESULT M01 mode=physical confirmed=1 status=PASS
+MF_DONE M01 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M01 repeat 2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 1
+MF_START M01
+MF_PHASE M01 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M01 mode=control confirmed=0 status=OK
+MF_PHASE M01 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M01 mode=quota confirmed=0 status=OK
+MF_PHASE M01 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=30397 remaining=512 start=32 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=1294 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=30397 victim_pid=6
+MF_RESULT M01 mode=physical confirmed=1 status=PASS
+MF_DONE M01 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M01 repeat 3 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 1
+MF_START M01
+MF_PHASE M01 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M01 mode=control confirmed=0 status=OK
+MF_PHASE M01 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M01 mode=quota confirmed=0 status=OK
+MF_PHASE M01 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30978 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=30397 remaining=512 start=30 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=1294 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=30397 victim_pid=6
+MF_RESULT M01 mode=physical confirmed=1 status=PASS
+MF_DONE M01 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M02 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2
+MF_START M02
+MF_PHASE M02 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M02 mode=control confirmed=0 status=OK
+MF_PHASE M02 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=6
+MF_RESULT M02 mode=quota confirmed=0 status=OK
+MF_PHASE M02 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=29631 remaining=512 start=24 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=2062 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=29631 victim_pid=7
+MF_RESULT M02 mode=physical confirmed=1 status=PASS
+MF_DONE M02 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M02 repeat 2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 2
+MF_START M02
+MF_PHASE M02 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M02 mode=control confirmed=0 status=OK
+MF_PHASE M02 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=6
+MF_RESULT M02 mode=quota confirmed=0 status=OK
+MF_PHASE M02 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=29631 remaining=512 start=29 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=2062 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=29631 victim_pid=7
+MF_RESULT M02 mode=physical confirmed=1 status=PASS
+MF_DONE M02 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M02 repeat 3 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 2
+MF_START M02
+MF_PHASE M02 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M02 mode=control confirmed=0 status=OK
+MF_PHASE M02 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE ARMED free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=6
+MF_RESULT M02 mode=quota confirmed=0 status=OK
+MF_PHASE M02 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30210 nproc=4 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=512 held=29631 remaining=512 start=27 timeout_ticks=120
+MF_SAMPLE ARMED free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=2062 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=29631 victim_pid=7
+MF_RESULT M02 mode=physical confirmed=1 status=PASS
+MF_DONE M02 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M03 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3
+MF_START M03
+MF_PHASE M03 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_MEFX_ESACM_PNLEE WB_2IM AfGrEe
+e=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=42 held=0 victim_pid=4
+MF_RESULT M03 mode=control confirmed=0 status=OK
+MF_PHASE M03 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MFM_FE_XSEACM_POLLED _BI2M AfGrEe per=e3s0e9r8v0e dn=pr1o
+c=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M03 mode=quota confirmed=0 status=FAIL
+MF_RESULT M03 mode=physical status=INCONCLUSIVE
+MF_DONE M03 control=0 quota=1 physical=2
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M03 repeat 2 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3
+MF_START M03
+MF_PHASE M03 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0MF
+_EXEC_NEW_IMAGE
+MF_SAMPLE REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=42 held=0 victim_pid=4
+MF_RESULT M03 mode=control confirmed=0 status=OK
+MF_PHASE M03 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MMFF_SAM_PELXEEC _BO2L fDr_eIe=M3AGE 0p9r8e0s enrpvreodc==14
+ pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M03 mode=quota confirmed=0 status=FAIL
+MF_RESULT M03 mode=physical status=INCONCLUSIVE
+MF_DONE M03 control=0 quota=1 physical=2
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M03 repeat 3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3
+MF_START M03
+MF_PHASE M03 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_EXEC_NEW_IMAGE
+MF_SAMPLE REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=42 held=0 victim_pid=4
+MF_RESULT M03 mode=control confirmed=0 status=OK
+MF_PHASE M03 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MFMF__ESAMPLEX EBC2_ OLfDr_IeMeA=G30E9 8p0r nepsrerovce=d=4 pa1g
+es_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=5
+MF_RESULT M03 mode=quota confirmed=0 status=FAIL
+MF_RESULT M03 mode=physical status=INCONCLUSIVE
+MF_DONE M03 control=0 quota=1 physical=2
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M04 repeat 1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 4
+MF_START M04
+MF_PHASE M04 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30979 nproc=4 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M04 mode=control confirmed=0 status=OK
+MF_PHASE M04 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=5
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=0 victim_pid=5
+MF_RESULT M04 mode=quota confirmed=0 status=OK
+MF_PHASE M04 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=0 held=30910 remaining=0 start=22 timeout_ticks=120
+MF_SAMPLE ARMED free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=6
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=780 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=30910 victim_pid=6
+MF_RESULT M04 mode=physical confirmed=1 status=PASS
+MF_DONE M04 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M04 repeat 2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 4
+MF_START M04
+MF_PHASE M04 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30979 nproc=4 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M04 mode=control confirmed=0 status=OK
+MF_PHASE M04 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=5
+            sepc=0x444 stMval=0x305000
+F_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=0 victim_pid=5
+MF_RESULT M04 mode=quota confirmed=0 status=OK
+MF_PHASE M04 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=0 held=30910 remaining=0 start=21 timeout_ticks=120
+MF_SAMPLE ARMED free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=6
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=780 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=30910 victim_pid=6
+MF_RESULT M04 mode=physical confirmed=1 status=PASS
+MF_DONE M04 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== M04 repeat 3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4
+MF_START M04
+MF_PHASE M04 control
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30979 nproc=4 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31760 nproc=3 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=0 held=0 victim_pid=4
+MF_RESULT M04 mode=control confirmed=0 status=OK
+MF_PHASE M04 quota
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE ARMED free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=5
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=31761 nproc=3 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=0 victim_pid=5
+MF_RESULT M04 mode=quota confirmed=0 status=OK
+MF_PHASE M04 physical
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30980 nproc=4 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MEMHOG target=0 held=30910 remaining=0 start=23 timeout_ticks=120
+MF_SAMPLE ARMED free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=6
+            sepc=0x444 stval=0x305000
+MF_SAMPLE B2 free=0 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3_REAPED free=780 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP B0_free=31763 B4_free=31763 B0_nproc=3 B4_nproc=3 host=1 victim_status=-1 held=30910 victim_pid=6
+MF_RESULT M04 mode=physical confirmed=1 status=PASS
+MF_DONE M04 control=0 quota=0 physical=0
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$ Final workspace fs.img SHA256: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c

@@ -1,0 +1,473 @@
+SCRUM-100.5 • QEMU 3 harts, 128 MiB; one fresh fs.img clone per group
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img; no physical OOM invocation.
+Per console prompt timeout: 35 seconds. Overall host timeout: 240 seconds.
+File refs and container counters: read-only QEMU HMP xp at shell idle; ELF layout via offline GDB.
+ELF layout: {'&ftable.file[0]': '0x80021a50', 'sizeof(ftable.file)': '0xfa0', 'sizeof(ftable.file[0])': '0x28', '&((struct file *)0)->ref': '0x4', '&containers[0]': '0x80010b90', 'sizeof(containers)': '0x3c0', 'sizeof(containers[0])': '0x78', '&((struct container *)0)->proc_count': '0x4', '&((struct container *)0)->pages_used': '0x58', '&((struct container *)0)->active': '0xc'}
+kernel SHA256: 58129f30de35c41a110a102de0f87267aa977c784479e87c36e8e754f212fa9f
+Workspace fs.img SHA256 before: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+Original fd_isolation.txt SHA256: cf2e390be7632ec93d06f16ba29e1611078fccf97584bbdf6afcff4fb52d0506
+
+=== memquotatest === image=/tmp/scrum100.5.xUygYd/memquotatest.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Createdusertrap(): unexpected scause 0xf pid=8
+            sepc=0x558 stval=0x1b000
+ lazy allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ TEST memquotatest PASS
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP memquotatest PASS: B0/B4 match, container recovery and shell verified
+
+=== forktest === image=/tmp/scrum100.5.xUygYd/forktest.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+forktest
+fork test
+fork test OK
+$ TEST forktest PASS
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP forktest PASS: B0/B4 match, container recovery and shell verified
+
+=== M01 === image=/tmp/scrum100.5.xUygYd/M01.img
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest 1
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=15
+MF_SAMPLE B1 free=29412 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29396 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29396 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30180 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ TEST M01 CONTROL/QUOTA/WATCHDOG PASS; PHYSICAL NOT RUN (prior evidence INCONCLUSIVE)
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0), (3, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP M01 PASS: B0/B4 match, container recovery and shell verified
+
+=== M02 === image=/tmp/scrum100.5.xUygYd/M02.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest 2
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=9 worker=8 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29427 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=13 worker=11 hog=12 deadline_ticks=15
+MF_SAMPLE B1 free=28644 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28628 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28628 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30180 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ TEST M02 CONTROL/QUOTA/WATCHDOG PASS; PHYSICAL NOT RUN (prior evidence INCONCLUSIVE)
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0), (3, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP M02 PASS: B0/B4 match, container recovery and shell verified
+
+=== M03 === image=/tmp/scrum100.5.xUygYd/M03.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest 3
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=15
+MF_SAMPLE B1 free=29414 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29398 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29398 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30180 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ TEST M03 CONTROL/QUOTA/WATCHDOG PASS; PHYSICAL NOT RUN (prior evidence INCONCLUSIVE)
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0), (3, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP M03 PASS: B0/B4 match, container recovery and shell verified
+
+=== M04 === image=/tmp/scrum100.5.xUygYd/M04.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest 4
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WAMFTCH_DOLGA ZpYi dt=a6r gweortke=r0=x50 0h0o0g0=0-010 0d0e30a6d0l00i
+ne_ticks=180
+MF_SAMPLE B1 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_MWFA_TLCAHZDOYG pid=8 worke rta=r7 gheotg==0x0-010 0d0e0a0d0l0i0ne3_0t6i0c0k0s
+=180
+MF_SAMPLE B1 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30197 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30978 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WMAFT_CLHADZOYG  tpairdg=e1t2= 0wxo0r0k0e0r0=01000 0hog=013106 0d0e0a
+dline_ticks=15
+MF_SAMPLE B1 free=29414 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29398 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29398 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30180 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31762 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ TEST M04 CONTROL/QUOTA/WATCHDOG PASS; PHYSICAL NOT RUN (prior evidence INCONCLUSIVE)
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0), (3, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP M04 PASS: B0/B4 match, container recovery and shell verified
+
+=== pidns_test === image=/tmp/scrum100.5.xUygYd/pidns_test.img
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ TEST pidns_test PASS
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0), (2, 0, 0), (3, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP pidns_test PASS: B0/B4 match, container recovery and shell verified
+
+=== forkbombtest === image=/tmp/scrum100.5.xUygYd/forkbombtest.img
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=9
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=14
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=19
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=24
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=29
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=34
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=39
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=44
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=49
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=54
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=59
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=64
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=69
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=74
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=79
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ TEST forkbombtest PASS
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP forkbombtest PASS: B0/B4 match, container recovery and shell verified
+FD regression evidence: fd_isolation_regression.txt
+Workspace fs.img SHA256 after: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+Original fd_isolation.txt SHA256 after: cf2e390be7632ec93d06f16ba29e1611078fccf97584bbdf6afcff4fb52d0506
+FINAL PASS: 9/9 execution groups; PHYSICAL INCONCLUSIVE.

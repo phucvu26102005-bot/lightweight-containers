@@ -1,0 +1,236 @@
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img
+QEMU: 128 MiB, 3 harts, independent fs.img clone per boot
+Coverage: CONTROL, QUOTA, watchdog timeout, capped standalone memhog
+PHYSICAL disabled in this verification
+workspace fs.img before: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c
+
+=== boot 1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 1
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30199 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30982 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=43 timeout=1 held=0
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== boot 2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 2
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29431 nproc=5 pages_used=1541 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30982 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=43 timeout=1 held=0
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== boot 3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 3
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30982 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=43 timeout=1 held=0
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== boot 4 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 4
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30200 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=773 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x6d4 stval=0x305000
+MF_SAMPLE B3_REAPED free=30981 nproc=4 pages_used=0 proc_count=0 max_pages=773 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_SAMPLE B1 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30201 nproc=5 pages_used=773 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30982 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31763 nproc=3 pages_used=782 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=43 timeout=1 held=0
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+=== boot 5 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memhog 0 8 10
+memhog: require free-pages >= 512 and positive page/tick limits
+$ memhog 512 -1 10
+memhog: require free-pages >= 512 and positive page/tick limits
+$ memhog 512 8 601
+memhog: require free-pages >= 512 and positive page/tick limits
+$ memhog 512 8 10x
+memhog: require free-pages >= 512 and positive page/tick limits
+$ memhog 99999999999999 8 10
+memhog: require free-pages >= 512 and positive page/tick limits
+$ memhog 512 8 10 3
+usage: memhog free-pages max-pages ticks
+$ memhog --harness
+$ memhog 512 16 5
+MEMHOG target=512 held=16 remaining=32517 timeout_ticks=5
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo MF_HOST_SHELL_ALIVE
+MF_HOST_SHELL_ALIVE
+$
+workspace fs.img after: b3147334cd92b01f2970235861dfb0238296ba59b81bc116ef852afe64914e7c
+VERIFICATION PASS

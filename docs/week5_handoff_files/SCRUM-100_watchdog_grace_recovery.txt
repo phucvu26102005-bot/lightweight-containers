@@ -1,0 +1,228 @@
+SCRUM-100 watchdog grace recovery; RAM-rich WATCHDOG only
+Temporary user-only fixture: block supervisor in pause(500) after B2, add wait/status and tick logging.
+Watchdog keeps its original notice, hog kill, worker kill, grace sleep, supervisor kill and exit order.
+The temporary init prints orphan wait status. The test driver is the supervisor parent.
+Clean build: make -j8 CPUS=3 kernel/kernel fs.img; QEMU 3 harts, 128 MiB, fresh test image per repeat.
+Console timeout 35s, outer host timeout 120s; forced QEMU shutdown only after evidence capture or failure.
+Snapshot via QEMU monitor read-only xp; layout from local ELF: {'&ftable.file[0]': '0x80021a50', 'sizeof(ftable.file)': '0xfa0', 'sizeof(ftable.file[0])': '0x28', '&((struct file *)0)->ref': '0x4', '&containers[0]': '0x80010b90', 'sizeof(containers)': '0x3c0', 'sizeof(containers[0])': '0x78', '&((struct container *)0)->proc_count': '0x4', '&((struct container *)0)->pages_used': '0x58', '&((struct container *)0)->active': '0xc'}
+Workspace fs.img before: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+
+=== watchdog_grace_1 === image=/tmp/scrum100-watchdog.KuMD6Q/watchdog_grace_1.img
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest --grace-driver
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=30981 nproc=4 pages_used=1557 proc_count=4 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=6 hog=7 deadline_ticks=15
+MF_SAMPLE B1 free=28631 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+GRACE_SUPERVISOR_BLOCK pid=5 cid=1 held=16 free=28615 tick=16
+GRACE_TIMEOUT tick=27 deadline=27
+GRACE_KILL_HOG pid=7 rc=0
+GRACE_KILL_WORKER pid=6 rc=0
+GRACE_KILL_SUPERVISOR pid=5 from=28 to=48
+GRACE_INIT_REAP pid=6 status=-1
+GRACE_INIT_REAP pid=7 status=-1
+GRACE_INIT_REAP pid=8 status=43
+GRACE_PARENT_WAIT pid=5 waited=5 status=-1
+$ memhog 512 1 2
+MEMHOG target=512 held=1 remaining=32532 timeout_ticks=2
+$ WATCHDOG_GRACE PASS timeout=27 grace_ticks=20 free_at_B2=28615, init and parent reaps verified
+Host allocation probe: 1 page allocated and released
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP watchdog_grace_1 PASS: B0/B4 match, container recovery and shell verified
+
+=== watchdog_grace_2 === image=/tmp/scrum100-watchdog.KuMD6Q/watchdog_grace_2.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest --grace-driver
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=30981 nproc=4 pages_used=1557 proc_count=4 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=6 hog=7 deadline_ticks=15
+MF_SAMPLE B1 free=28631 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+GRACE_SUPERVISOR_BLOCK pid=5 cid=1 held=16 free=28615 tick=16
+GRACE_TIMEOUT tick=27 deadline=27
+GRACE_KILL_HOG pid=7 rc=0
+GRACE_KILL_WORKER pid=6 rc=0
+GRACE_KILL_SUPERVISOR pid=5 from=28 to=48
+GRACE_INIT_REAP pid=6 status=-1
+GRACE_INIT_REAP pid=7 status=-1
+GRACE_INIT_REAP pid=8 status=43
+GRACE_PARENT_WAIT pid=5 waited=5 status=-1
+$ memhog 512 1 2
+MEMHOG target=512 held=1 remaining=32532 timeout_ticks=2
+$ WATCHDOG_GRACE PASS timeout=27 grace_ticks=20 free_at_B2=28615, init and parent reaps verified
+Host allocation probe: 1 page allocated and released
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP watchdog_grace_2 PASS: B0/B4 match, container recovery and shell verified
+
+=== watchdog_grace_3 === image=/tmp/scrum100-watchdog.KuMD6Q/watchdog_grace_3.img
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B0 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9),)
+
+memfaulttest --grace-driver
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=30981 nproc=4 pages_used=1557 proc_count=4 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=6 hog=7 deadline_ticks=15
+MF_SAMPLE B1 free=28631 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28615 nproc=7 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+GRACE_SUPERVISOR_BLOCK pid=5 cid=1 held=16 free=28615 tick=13
+GRACE_TIMEOUT tick=24 deadline=24
+GRACE_KILL_HOG pid=7 rc=0
+GRACE_KILL_WORKER pid=6 rc=0
+GRACE_KILL_SUPERVISOR pid=5 from=25 to=45
+GRACE_INIT_REAP pid=6 status=-1
+GRACE_INIT_REAP pid=7 status=-1
+GRACE_INIT_REAP pid=8 status=43
+GRACE_PARENT_WAIT pid=5 waited=5 status=-1
+$ memhog 512 1 2
+MEMHOG target=512 held=1 remaining=32532 timeout_ticks=2
+$ WATCHDOG_GRACE PASS timeout=24 grace_ticks=20 free_at_B2=28615, init and parent reaps verified
+Host allocation probe: 1 page allocated and released
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133255168 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ SNAPSHOT B4 ram_bytes=133255168 nproc=3 file_slots_and_refs=((0, 6),) containers_id_proc_pages=((0, 2, 9), (1, 0, 0))
+
+echo REGRESSION_HOST_OK
+REGRESSION_HOST_OK
+$ GROUP watchdog_grace_3 PASS: B0/B4 match, container recovery and shell verified
+Workspace fs.img after: 97912519995f74e18b53de0623db9c8c573be09ec7eb3dee7cfdfeb976e90447
+FINAL PASS 3/3; PHYSICAL NOT RUN.
+
+Reproducibility: temporary user-space fixture diff and test kernel hash
+58129f30de35c41a110a102de0f87267aa977c784479e87c36e8e754f212fa9f  /tmp/scrum100-watchdog.KuMD6Q/kernel/kernel
+--- workspace/user/memfaulttest.c
++++ test-copy/user/memfaulttest.c
+@@ -147,14 +147,22 @@
+     pause(ticks - elapsed);
+   // Both PIDs came from fork() in the host namespace. Keep the
+   // watchdog in that namespace even though the victim enters a container.
++  printf("GRACE_TIMEOUT tick=%d deadline=%d\n", uptime(), start + ticks);
+   write(notice, "T", 1);
+   close(notice);
+-  if (hog > 0)
+-    kill(hog);
+-  kill(victim);
++  if (hog > 0) {
++    int rc = kill(hog);
++    printf("GRACE_KILL_HOG pid=%d rc=%d\n", hog, rc);
++  }
++  int rc = kill(victim);
++  printf("GRACE_KILL_WORKER pid=%d rc=%d\n", victim, rc);
+   // Death of the two children normally wakes the supervisor via EOF or wait.
+   // If it remains stuck, allow init to take over reaping after a short grace.
++  int grace_start = uptime();
+   pause(WATCHDOG_GRACE_TICKS);
++  int grace_end = uptime();
++  printf("GRACE_KILL_SUPERVISOR pid=%d from=%d to=%d\n",
++         supervisor, grace_start, grace_end);
+   kill(supervisor);
+   exit(TIMEOUT_STATUS);
+ }
+@@ -307,6 +315,11 @@
+       goto setup_failed;
+   }
+   if (mode == WATCHDOG) {
++    printf("GRACE_SUPERVISOR_BLOCK pid=%d cid=%d held=%d free=%lu tick=%d\n",
++           supervisor, id, held, before.sys.freemem / PGSIZE, uptime());
++    pause(500);
++    printf("GRACE_UNEXPECTED_RESUME\n");
++    exit(91);
+     // Exercise the timeout/EOF path in RAM-rich conditions with the worker
+     // parked at its second barrier. This phase never sends 'G'.
+     if (read(output[0], &ready, 1) != 0)
+@@ -452,6 +465,18 @@
+ int
+ main(int argc, char **argv)
+ {
++  if (argc == 2 && strcmp(argv[1], "--grace-driver") == 0) {
++    int pid = fork();
++    if (pid < 0)
++      exit(1);
++    if (pid == 0)
++      exit(run(1, WATCHDOG));
++    int status = 0;
++    int waited = wait(&status);
++    pause(5);
++    printf("GRACE_PARENT_WAIT pid=%d waited=%d status=%d\n", pid, waited, status);
++    exit(waited != pid || status != -1);
++  }
+   if (argc == 4 && strcmp(argv[1], "--exec-image") == 0) {
+     struct observation result = {0};
+     exec_image[sizeof(exec_image) - 1] = 49;
+--- workspace/user/init.c
++++ test-copy/user/init.c
+@@ -39,7 +39,8 @@
+     for (;;) {
+       // this call to wait() returns if the shell exits,
+       // or if a parentless process exits.
+-      wpid = wait((int *)0);
++      int status;
++      wpid = wait(&status);
+       if (wpid == pid) {
+         // the shell exited; restart it.
+         break;
+@@ -47,7 +48,7 @@
+         printf("init: wait returned an error\n");
+         exit(1);
+       } else {
+-        // it was a parentless process; do nothing.
++        printf("GRACE_INIT_REAP pid=%d status=%d\n", wpid, status);
+       }
+     }
+   }
