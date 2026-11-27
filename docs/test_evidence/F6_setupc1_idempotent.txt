@@ -1,0 +1,100 @@
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ setupc1
+PASS: /c1 root fixture ready
+$ roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 3
+Container 3: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 3: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 3: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 3: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 3: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ QEMU: Terminated
+

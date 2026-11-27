@@ -1,5 +1,6 @@
 #include "kernel/types.h"
 #include "kernel/fcntl.h"
+#include "kernel/stat.h"
 #include "user/user.h"
 
 static int
@@ -62,8 +63,15 @@ copy_file(char *srcpath, char *dstpath)
 int
 main(void)
 {
-  if (mkdir("/c1") < 0) {
-    printf("FAIL: mkdir /c1\n");
+  struct stat st;
+
+  if (stat("/c1", &st) == 0) {
+    if (st.type != T_DIR) {
+      printf("FAIL: /c1 exists but is not a directory\n");
+      exit(2);
+    }
+  } else if (mkdir("/c1") < 0) {
+    printf("FAIL: cannot create /c1\n");
     exit(1);
   }
   if (write_file("/c1/test.txt", "hello\n") < 0) {
