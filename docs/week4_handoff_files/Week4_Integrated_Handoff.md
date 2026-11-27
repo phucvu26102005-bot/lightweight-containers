@@ -14,9 +14,11 @@ Trong tuần 4, nhóm đã hoàn thành toàn bộ các khối chức năng cô 
 - **Integration & Final Regression (SCRUM-97):** Tích hợp toàn diện, mở rộng dung lượng filesystem (`FSSIZE = 4000`) và xác nhận 100% bài kiểm thử hồi quy.
 
 ### Trạng thái ma trận kiểm thử (T01 – T16):
-- **PASS:** 15/16 test suites (Bao gồm T01–T11, T13, T14, T16).
+- **PASS:** 14/16 test suites (14 PASS, 1 PARTIAL PASS, 1 BLOCKED; T15 bị BLOCKED).
+  Nguồn: `docs/integration_test_matrix.md` tại commit `cded322`, bảng kiểm thử tuần 4, mục 5 (T01–T16).
 - **PARTIAL PASS:** 1/16 (T12 - CPU soft quota trên môi trường đa hart).
-- **Tỷ lệ hoàn thành chức năng:** 93.75%.
+- **Tỷ lệ PASS theo ma trận tuần 4:** 87,5% (14/16 test suites).
+  Nguồn: `docs/integration_test_matrix.md` tại commit `cded322`, mục 5.
 
 ---
 

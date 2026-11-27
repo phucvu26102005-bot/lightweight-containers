@@ -22,6 +22,7 @@ Kết quả kiểm thử tổng hợp:
 - 1/16 test PARTIAL PASS.
 - 1/16 test BLOCKED.
 - Tỷ lệ PASS: 87,5%.
+  Nguồn: `docs/integration_test_matrix.md` tại commit `cded322`, bảng kiểm thử tuần 4 (14 PASS, 1 PARTIAL PASS, 1 BLOCKED).
 
 ## 2. Hoạt động kỹ thuật (Technical Activities)
 
@@ -165,7 +166,7 @@ vào ba nhiệm vụ SCRUM-94, SCRUM-95 và SCRUM-97.
 - Chưa hỗ trợ destroy/reuse container.
 - Chưa kiểm thử đầy đủ lỗi cấp phát RAM giữa chừng.
 - File descriptor kế thừa chưa cách ly tuyệt đối.
-- Container-run chưa xác nhận hoàn thành.
+- Container-run hoàn thành; S1–S10 PASS. Nguồn: `Scrum96_handoff.md` và các commit `1f2d682`, `fb0ff5c`, `848a066` (SCRUM-96).
 
 ### Đánh giá chung
 
@@ -179,7 +180,7 @@ tính ổn định và mức độ cách ly tài nguyên.
 
 ## 5. Kế hoạch tiếp theo (TODO)
 
-- Hoàn thiện chương trình Container-run.
+- Container-run đã hoàn thành trong SCRUM-96; S1–S10 PASS (`1f2d682`, `fb0ff5c`, `848a066`).
 - Triển khai cơ chế hủy container.
 - Hỗ trợ tái sử dụng container ID.
 - Cải thiện CPU quota trên nhiều hart.

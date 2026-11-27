@@ -149,6 +149,12 @@ Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10
 - Physical OOM của M01–M04 còn thiếu bằng chứng allocator theo D16.
 - `container-run` có tạo, dọn tự động, giữ bằng `-k`, hủy bằng `-d`, và liệt kê slot trống bằng `-l`; S1–S10 được ghi trong bằng chứng SCRUM98.
 
+## 6. Kết quả container-run tuần 4 và số liệu tuần 4
+
+SCRUM-96 hoàn thành các kịch bản S1–S10: PASS. Các commit thực hiện và kiểm thử là `1f2d682`, `fb0ff5c`, `848a066`; cả ba hash được xác nhận là commit của SCRUM-96. Nguồn: `docs/week4_handoff_files/Scrum96_handoff.md`, mục 2 và 4, cùng `docs/test_evidence/container_run_demo.txt`.
+
+Thống kê tổng hợp của tuần 4: 14/16 PASS (87,5%), 1 PARTIAL PASS và 1 BLOCKED. Nguồn: phiên bản ma trận tại commit `cded322`, mục 5. Đây là số liệu tuần 4; không bao gồm kết quả cập nhật tuần 5 ở các hàng T09, T12 và T15 phía trên.
+
 ## 7. Kết luận
 
 Các chức năng quản lý tiến trình, PID namespace,
