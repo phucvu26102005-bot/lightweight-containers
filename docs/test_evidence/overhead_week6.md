@@ -36,3 +36,9 @@ Memory benchmark xác nhận lượng trang được cấp phát/thu hồi, như
 Mã nguồn kernel tích hợp có các đường mới/được mở rộng cho runtime accounting (`container_runtime_charge`, `container_cpu_admit` trong `kernel/proc.c`), page quota accounting (`container_reserve_pages` trong `kernel/proc.c` và các đường cấp phát accounted trong `kernel/vm.c`) và PID namespace (`global_pid_from_visible`/`process_visible_pid` trong `kernel/proc.c`). Các đường này xác định nơi cần benchmark cô lập tiếp; dữ liệu hiện tại không đo thời gian từng đường và không hỗ trợ kết luận overhead theo nguyên nhân.
 
 Giới hạn: một host, QEMU, 5 mẫu mỗi kernel, tick timer thô; hai kernel có nhiều thay đổi chức năng ngoài accounting. `FSSIZE` được chuẩn hóa khi build baseline như mô tả trên. Bộ đo không cung cấp wall-clock độ phân giải cao cho `bench_proc`, cũng không có benchmark allocation latency hay container PID lookup riêng.
+
+## Subtask 3.3 — process/container coverage
+
+`bench_proc` thực hiện đúng 100 fork/wait lặp lại và báo các invariant về số process/RAM. Nó được gọi trực tiếp từ shell host, không qua `container-run`; do đó số liệu process ở trên là chi phí của workload host trong kernel tích hợp, không phải phép so sánh lookup virtual PID. Trong mã, `global_pid_from_visible` quét bảng process và `process_visible_pid` chọn PID quan sát được, nhưng lượt benchmark này không đi qua các API đó theo namespace.
+
+Task yêu cầu có `bench_proc` 100 lần; phạm vi này đã đủ và được lặp 5 lần/kernel. Không có chỉ số thời gian allocation trong `bench_mem`, cũng không có một workload container PID riêng trong bộ benchmark được yêu cầu. Vì vậy không tạo số liệu container giả định từ benchmark host. Đo overhead định lượng của PID namespace cần một lượt `bench_proc` chạy trong container (hoặc benchmark lookup chuyên biệt) với thời gian độ phân giải cao hơn tick.
