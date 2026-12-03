@@ -22,7 +22,7 @@ Các chi tiết đối chiếu ma trận, kiểm thử tích hợp, nhánh, comm
 
 ## 4.3 — Tích hợp và kiểm tra build
 
-- Nhánh tích hợp review: `codex/scrum-107-integration`, tạo từ HEAD đã tích hợp SCRUM-99/100/101/102/106. Không phát hiện thay đổi tracked chưa commit từ thành viên khác; các file prompt/report chưa theo dõi được giữ nguyên.
+- Nhánh tích hợp review: `codex/scrum-107-integration`, tạo từ HEAD đã tích hợp SCRUM-99/100/101/102/106. Nhánh đã push lên `origin` và `git ls-remote` xác nhận hash `75e3034a1043da1796e37b11e73f9d6911375ee7`. Không phát hiện thay đổi tracked chưa commit từ thành viên khác; các file prompt/report chưa theo dõi được giữ nguyên.
 - Clean build trong worktree riêng thành công: [`SCRUM107_clean_build.log`](SCRUM107_clean_build.log).
 - `ctest` trên kernel vừa build kết thúc `Container Test Finished: 0 failures`: [`SCRUM107_ctest.log`](SCRUM107_ctest.log).
 - Không chạy toàn bộ T01–T16 hoặc soak test thuộc SCRUM-103 theo yêu cầu người dùng. Build artifacts vẫn bị ignore và không được đưa vào Git.
@@ -47,7 +47,7 @@ Các chi tiết đối chiếu ma trận, kiểm thử tích hợp, nhánh, comm
 | SCRUM-107 4.1 | `0322c36` | Audit docs/fixture. |
 | SCRUM-107 4.2 | `e9c12de` | Matrix và T09/T12 được đồng bộ. |
 | SCRUM-107 4.3 | `887c924` | Clean build + ctest evidence, handoffs 106/107. |
-| SCRUM-107 4.4 | `docs: prepare SCRUM-107 release handoff` | Handoff này ghi audit tag; tag/push vẫn chờ xác nhận target. |
+| SCRUM-107 4.4 (chuẩn bị) | `75e3034` — `docs: prepare SCRUM-107 release handoff` | Handoff ghi tag audit; tag/push vẫn chờ xác nhận target. |
 
 SCRUM-103 không được thêm theo chỉ đạo mới nhất của người dùng. Không có commit/handoff SCRUM-103 hay thay đổi tracked chưa commit mang nhãn đó trong checkout. `origin/scrum-99-100` trỏ tới `440141a`; SCRUM-99/100 là tổ tiên của nhánh review hiện tại.
 
@@ -62,4 +62,4 @@ SCRUM-103 không được thêm theo chỉ đạo mới nhất của người d�
 | `verified-v1`, `verified-v2`, `xv6-riscv-rev5` | Có | Chưa thấy |
 | `week3-final`, `week4-final`, `week5-integrated` | Chưa có | Chưa có |
 
-Các tag tuần 3/4/5 nêu trong acceptance SCRUM-103 không được tạo trong phạm vi này theo chỉ đạo không thêm SCRUM-103. Đề xuất tag release riêng cho SCRUM-107 là `week6-integrated`, trỏ tới commit handoff/review cuối trên nhánh `codex/scrum-107-integration`. Chưa tạo hoặc đẩy tag: cần người dùng xác nhận tên tag và hash đích trước thao tác remote theo acceptance.
+Các tag tuần 3/4/5 nêu trong acceptance SCRUM-103 không được tạo trong phạm vi này theo chỉ đạo không thêm SCRUM-103. Đề xuất tag release riêng cho SCRUM-107 là `week6-integrated`, trỏ tới commit handoff/review cuối trên nhánh `codex/scrum-107-integration`. Nhánh hiện đã được push và xác nhận ở `75e3034a1043da1796e37b11e73f9d6911375ee7`; tag chưa tạo hoặc đẩy. Cần người dùng xác nhận tên tag và hash đích trước thao tác remote theo acceptance.
