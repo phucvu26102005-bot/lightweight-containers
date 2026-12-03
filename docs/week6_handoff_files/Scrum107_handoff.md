@@ -48,6 +48,7 @@ Các chi tiết đối chiếu ma trận, kiểm thử tích hợp, nhánh, comm
 | SCRUM-107 4.2 | `e9c12de` | Matrix và T09/T12 được đồng bộ. |
 | SCRUM-107 4.3 | `887c924` | Clean build + ctest evidence, handoffs 106/107. |
 | SCRUM-107 4.4 (chuẩn bị) | `75e3034` — `docs: prepare SCRUM-107 release handoff` | Handoff ghi tag audit; tag/push vẫn chờ xác nhận target. |
+| SCRUM-107 handoff follow-up | `fb2a730`, `c13cb44` | Xác nhận nhánh remote và làm rõ target tag. |
 
 SCRUM-103 không được thêm theo chỉ đạo mới nhất của người dùng. Không có commit/handoff SCRUM-103 hay thay đổi tracked chưa commit mang nhãn đó trong checkout. `origin/scrum-99-100` trỏ tới `440141a`; SCRUM-99/100 là tổ tiên của nhánh review hiện tại.
 
