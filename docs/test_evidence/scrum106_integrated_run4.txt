@@ -33,4 +33,3 @@ Free memory before: 133251072
 Free memory after: 133251072
 PASS: process benchmark
 $ xQEMU: Terminated
-
