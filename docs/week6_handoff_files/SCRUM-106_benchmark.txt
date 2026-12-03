@@ -1,0 +1,23 @@
+SCRUM-106 — Accounting Overhead and Performance Benchmark
+
+Trạng thái: Hoàn tất theo các benchmark và tham số đã chốt; giới hạn PID namespace được ghi rõ.
+
+So sánh kernel:
+- Baseline tuần 3: 0718ae5f611454de4d4ace36239ddfad8b293dc0.
+- Kernel tích hợp: 006f1273bd3a8e902f84e4eeb348acaec4c09dc4.
+- Mỗi phiên bản được build riêng trong worktree và chạy trên QEMU 10.2.1, virt, 128 MiB, 3 harts. Baseline worktree được chuẩn hóa FSSIZE=4000 (commit gốc là 2000; kernel tích hợp là 4000) để cùng cấu hình filesystem. Không thay đổi commit baseline.
+- Năm boot độc lập cho mỗi kernel, chạy xen kẽ. Mỗi boot chạy bench_cpu (100 ticks), bench_mem (32 trang) và bench_proc (100 fork/wait).
+
+Kết quả chính (mean ± sample SD, n=5):
+- bench_cpu iterations/100 ticks: baseline 592903.2 ± 22488.57; tích hợp 613364.6 ± 26574.78; +20461.4 (+3.450%). Chênh lệch nhỏ hơn SD từng nhóm, chưa phân biệt được với nhiễu quan sát.
+- bench_mem bytes used/recovered: cả hai 131072 ± 0 / 131072 ± 0; chênh lệch 0%.
+- bench_proc elapsed ticks: cả hai 1 ± 0; 100/100 fork thành công ở mọi lượt; process slots và RAM trở về cùng giá trị trước mỗi lượt.
+- Free RAM trước bench_mem: baseline 133255168 bytes; tích hợp 133251072 bytes, chênh −4096 bytes (−0.003074%). Không đủ căn cứ để quy nguyên nhân.
+
+Giới hạn: bench_mem không đo thời gian cấp phát. bench_proc chạy từ host, không trong PID namespace; vì thế không đo overhead dịch virtual PID. Không đưa ra kết luận overhead theo nguyên nhân. Xem bảng, từng lượt, chi tiết cấu hình và giới hạn tại docs/test_evidence/overhead_week6.md; raw logs: docs/test_evidence/scrum106_{week3,integrated}_run1..5.txt.
+
+Commits theo subtask:
+- 3.1 Prepare benchmark baseline and environment — 0adebd5 docs: prepare SCRUM-106 benchmark environment
+- 3.2 Benchmark CPU and memory overhead — 47acb8f test: record SCRUM-106 benchmark runs
+- 3.3 Benchmark process and container overhead — 7edafb6 test: assess SCRUM-106 process and container coverage (process workload measured; container PID translation explicitly scoped as unmeasured).
+- 3.4 Analyze overhead and publish report — 16252eb docs: analyze SCRUM-106 benchmark results
