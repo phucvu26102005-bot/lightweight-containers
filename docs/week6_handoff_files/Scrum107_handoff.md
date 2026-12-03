@@ -22,7 +22,7 @@ Các chi tiết đối chiếu ma trận, kiểm thử tích hợp, nhánh, comm
 
 ## 4.3 — Tích hợp và kiểm tra build
 
-- Nhánh tích hợp review: `codex/scrum-107-integration`, tạo từ HEAD đã tích hợp SCRUM-99/100/101/102/106. Nhánh đã push lên `origin` và `git ls-remote` xác nhận hash `75e3034a1043da1796e37b11e73f9d6911375ee7`. Không phát hiện thay đổi tracked chưa commit từ thành viên khác; các file prompt/report chưa theo dõi được giữ nguyên.
+- Nhánh tích hợp review: `codex/scrum-107-integration`, tạo từ HEAD đã tích hợp SCRUM-99/100/101/102/106. Nhánh đã push lên `origin`; trạng thái remote được xác nhận bằng `git ls-remote --heads`. Không phát hiện thay đổi tracked chưa commit từ thành viên khác; các file prompt/report chưa theo dõi được giữ nguyên.
 - Clean build trong worktree riêng thành công: [`SCRUM107_clean_build.log`](SCRUM107_clean_build.log).
 - `ctest` trên kernel vừa build kết thúc `Container Test Finished: 0 failures`: [`SCRUM107_ctest.log`](SCRUM107_ctest.log).
 - Không chạy toàn bộ T01–T16 hoặc soak test thuộc SCRUM-103 theo yêu cầu người dùng. Build artifacts vẫn bị ignore và không được đưa vào Git.
@@ -62,4 +62,4 @@ SCRUM-103 không được thêm theo chỉ đạo mới nhất của người d�
 | `verified-v1`, `verified-v2`, `xv6-riscv-rev5` | Có | Chưa thấy |
 | `week3-final`, `week4-final`, `week5-integrated` | Chưa có | Chưa có |
 
-Các tag tuần 3/4/5 nêu trong acceptance SCRUM-103 không được tạo trong phạm vi này theo chỉ đạo không thêm SCRUM-103. Đề xuất tag release riêng cho SCRUM-107 là `week6-integrated`, trỏ tới commit handoff/review cuối trên nhánh `codex/scrum-107-integration`. Nhánh hiện đã được push và xác nhận ở `75e3034a1043da1796e37b11e73f9d6911375ee7`; tag chưa tạo hoặc đẩy. Cần người dùng xác nhận tên tag và hash đích trước thao tác remote theo acceptance.
+Các tag tuần 3/4/5 nêu trong acceptance SCRUM-103 không được tạo trong phạm vi này theo chỉ đạo không thêm SCRUM-103. Đề xuất tag release riêng cho SCRUM-107 là `week6-integrated`, trỏ tới commit handoff/review cuối trên nhánh `codex/scrum-107-integration`. Nhánh đã được push và xác nhận bằng `git ls-remote`; tag chưa tạo hoặc đẩy. Hash tip cuối được nêu trong báo cáo hoàn tất để người dùng xác nhận trước thao tác tag theo acceptance.
