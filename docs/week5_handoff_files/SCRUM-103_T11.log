@@ -1,0 +1,85 @@
+SCRUM-103 T11_cpu — Multi-hart CPU safety
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941; per-case copy: scrum103_clean_T11_cpu_fs.img
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_T11_cpu_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ 
+COMMAND 1: cpusafetytest
+cpusafetytest
+=== SCRUM-95 CPU SAFETY TEST ===
+
+[CPU-S01] Short-burst workload
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=98369 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=123240 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=22373 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=52953 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=22505 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=52115 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=17372 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=43668 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=22597 proc=4
+CPU_RESULT: quota=5 burst=1 workers=3 iterations=1500000
+CPU_CASE: PASS
+
+[CPU-S02] Multi-worker shared quota
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6117813 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6117813 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6009682 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6009682 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6006975 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6006975 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6648233 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6648233 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6821697 proc=4
+CPU_RESULT: quota=5 burst=0 workers=3 iterations=354435000
+CPU_CASE: PASS
+
+[CPU-S02] Unlimited CPU reference
+CPU_SAMPLE: id=3 quota=0 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29256303 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59201961 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29492124 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59404173 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29585319 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59498523 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29691709 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59633211 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29782037 proc=4
+CPU_RESULT: quota=0 burst=0 workers=3 iterations=3352790000
+CPU_CASE: PASS
+
+=== CPU SAFETY TEST: 0 failures ===
+$ echo HOST_OK_T11_cpu_1$
+
+--- Independent quota case ---
+SCRUM-103 T11_isolation — Independent container CPU quota
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941; per-case copy: scrum103_clean_T11_isolation_fs.img
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_T11_isolation_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ 
+COMMAND 1: cpuisotest
+cpuisotest
+=== CPU CONTAINER ISOLATION TEST ===
+ISOLATION_RESULT: A quota=2 iterations=287540000
+ISOLATION_RESULT: B quota=10 iterations=1605255000
+PASS: higher-quota worker made more progress
+PASS: independent quotas and resource recovery
+=== CPU ISOLATION TEST: 0 failures ===
+$ echo HOST_OK_T11_isolation_1$

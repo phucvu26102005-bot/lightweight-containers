@@ -1,0 +1,107 @@
+SCRUM-103 T13 — Root and permission boundaries
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941; per-case copy: scrum103_clean_T13_fs.img
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_T13_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ 
+COMMAND 1: setupc1
+setupc1
+PASS: /c1 root fixture ready
+$ echo HOST_OK_T13_1$ 
+COMMAND 2: setupc1
+setupc1
+PASS: /c1 root fixture ready
+$ echo HOST_OK_T13_2$ 
+COMMAND 3: roottest
+roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ echo HOST_OK_T13_3$ 
+COMMAND 4: chroottest /c1
+chroottest /c1
+Changing root to: /c1
+chroot succeeded
+chdir to new root succeeded
+$ echo HOST_OK_T13_4$ 
+COMMAND 5: ptest_neg
+ptest_neg
+=== CONTAINER PERMISSION TEST ===
+PASS: host chroot rejects regular file
+PASS: host chroot rejects missing path
+PASS: cont_info rejects negative id
+PASS: cont_info rejects out-of-range id
+PASS: host cont_info works
+PASS: host may enter the current host container
+PASS: same-container enter does not change process count
+PASS: host can create a container
+PASS: new container info is available
+PASS: host cannot enter a container without a root
+PASS: rejected rootless entry does not reserve a process slot
+PASS: host container root cannot be configured
+PASS: host can configure a root before entry
+PASS: host can enter the new container
+PASS: container cannot create a container
+PASS: container cannot enter host
+PASS: container cannot enter another container
+PASS: container cannot chroot
+PASS: container cannot set a root
+PASS: container cannot set CPU quota
+PASS: container cannot set memory quota
+PASS: cont_info remains available inside container
+PASS: cont_info for host remains available inside container
+=== PERMISSION TEST FINISHED: 0 failures ===
+$ echo HOST_OK_T13_5$

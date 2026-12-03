@@ -77,6 +77,15 @@ The console input issue was not reproduced in the
 Root cause remains unconfirmed.
 Do not mark this defect as permanently resolved.
 
+## SCRUM-103 Week 5 rerun update (2026-12-03)
+
+- T01–T16 rerun evidence is recorded under `docs/week5_handoff_files/SCRUM-103_T*.log`; T09 remains PARTIAL because direct physical OOM evidence is inconclusive.
+- T12 completed all 9 configurations with 5 valid trials each. In quota 2/20 with 3 workers, the maximum measured peak was 3,002,520 time-counter units, above the 3,000,000 reference. Quota remains soft; this is a measurement, not a root-cause analysis.
+- T16 completed with `ALL TESTS PASSED`.
+- The one-boot repeat of fork bomb, multi-container, and lifecycle workloads completed three times each with no panic and final `HOST_OK_AFTER_REPEATS`.
+- Initial combined-run fixture failures came from a prepopulated filesystem and are explicitly excluded; corrected per-test runs used a clean image.
+- F11's week 4 note saying lifecycle destroy/reuse was not implemented is historical and superseded by the SCRUM-98 implementation and SCRUM-103 T15/repeated-lifecycle passing evidence. DEFECT-01 root cause remains unconfirmed.
+
 ### Evidence
 
 docs/test_evidence/scrum88_full_regression.log

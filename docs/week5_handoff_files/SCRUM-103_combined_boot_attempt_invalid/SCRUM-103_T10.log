@@ -1,0 +1,8 @@
+SCRUM-103 T10 — CPU quota
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+FAIL: create/configure CPU quota
+$ echo HOST_OK_T10_CPU_quota$

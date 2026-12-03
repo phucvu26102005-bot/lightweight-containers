@@ -1,0 +1,53 @@
+SCRUM-103 T10 — CPU quota
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941; per-case copy: scrum103_clean_T10_fs.img
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_T10_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ 
+COMMAND 1: cputest
+cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+cont_info before workload: id=1 period=20 quota=5 used=0
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 22
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 42
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 62
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 82
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 102
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 122
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 142
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 162
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 182
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 202
+cont_info during workload: id=1 period=20 quota=5 used=0
+A window 1 (20 ticks): 23790000 iterations
+A window 2 (20 ticks): 19787000 iterations
+A window 3 (20 ticks): 19694000 iterations
+A window 4 (20 ticks): 12786000 iterations
+A window 5 (20 ticks): 20427000 iterations
+A window 6 (20 ticks): 21860000 iterations
+A window 7 (20 ticks): 16804000 iterations
+A window 8 (20 ticks): 19734000 iterations
+A window 9 (20 ticks): 20045000 iterations
+A window 10 (20 ticks): 13903000 iterations
+RESULT: container A iterations=188830000 zero_windows=0
+RESULT: host B iterations=943355000
+cont_info after workload: id=1 period=20 quota=5 used=0
+=== CPU QUOTA TEST PASS ===
+$ echo HOST_OK_T10_1$

@@ -1,0 +1,50 @@
+SCRUM-103 T06 — Fork bomb, 3 repeated runs in this boot
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=222
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=227
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=232
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=237
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=242
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=247
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=252
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=257
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=262
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=267
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=272
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=277
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=282
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=287
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=292
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK_T06_fork_bomb$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FAIL: setup
+$ echo HOST_OK_T06_repeat_1$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FAIL: setup
+$ echo HOST_OK_T06_repeat_2$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FAIL: setup
+$ echo HOST_OK_T06_repeat_3$

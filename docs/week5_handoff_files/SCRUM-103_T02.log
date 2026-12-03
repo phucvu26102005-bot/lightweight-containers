@@ -1,0 +1,67 @@
+SCRUM-103 T02 — User program execution
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941; per-case copy: scrum103_clean_T02_fs.img
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_T02_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ 
+COMMAND 1: ls
+ls
+.              1 1 1024
+..             1 1 1024
+README         2 2 2441
+container-run  2 3 57768
+fdprobe        2 4 41600
+bench_proc     2 5 37680
+bench_mem      2 6 36856
+bench_cpu      2 7 36280
+copyfile       2 8 37464
+cat            2 9 37312
+echo           2 10 36144
+forktest       2 11 18136
+grep           2 12 40768
+init           2 13 36608
+kill           2 14 36088
+ln             2 15 35896
+ls             2 16 39448
+mkdir          2 17 36128
+rm             2 18 36120
+sh             2 19 59200
+stressfs       2 20 37000
+usertests      2 21 203568
+grind          2 22 52376
+wc             2 23 38216
+zombie         2 24 35488
+logstress      2 25 38064
+forphan        2 26 36936
+dorphan        2 27 36400
+sync           2 28 35552
+hello          2 29 35488
+memquotatest   2 30 50392
+memhog         2 31 40584
+memfaulttest   2 32 73896
+ctest          2 33 43856
+pidns_test     2 34 47952
+chroottest     2 35 36192
+roottest       2 36 53496
+outsideexec    2 37 35440
+setupc1        2 38 39552
+ptest_neg      2 39 43656
+multi_ctest    2 40 54736
+lifetest       2 41 50936
+forkbombtest   2 42 41016
+cpuisotest     2 43 40624
+cpulocktest    2 44 39376
+cpusleeptest   2 45 50592
+cpusafetytest  2 46 41616
+cpuovershoot   2 47 46608
+cputest        2 48 47232
+test_sysinfo   2 49 35912
+console        3 50 0
+$ echo HOST_OK_T02_1$

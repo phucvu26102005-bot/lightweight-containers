@@ -1,0 +1,80 @@
+Fresh fs hash: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941
+-machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_T14_fresh_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTAICNOENRT_ARINEEARD_YR:E AA DiYd:= 1B  piidd==2 p1i
+dP=A1S
+S:P AnSaSm:e snpaamcees plaecaed elre aPdIeDr  1P
+ID 1
+PASS: PcorrecAtS Sp:r icvoartree crto optr imvaartkee rr
+oot PmAaSSr:k eort
+her PcAoSnSt:a iontehre rp rciovnattaei nfeirl priev abtleo cfkielde
+ blocPkAeSdS
+: hoPsAtS Sf:i lheo sbtl ofcikleed 
+blockPeAdS
+S: paPrAeSnSt:  tpraarveenrts alt rbavleorcskaeld 
+blockPeAdS
+S: cPrAoSsSs:- rcoroots st-rraoversoatl  tbravlocekresda
+l blockPeAdS
+S: cwd remaPiAnSsS :i ncswidd er ermoaoitn
+s inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASPSP:A SrSe:l eiansdeep ebnodtehn tw oqrukoltoaa dcso
+AnfMiUgLuTrIa_tSiAoSMnP
+LES:P AAS Sp:r omce=m1o: rpya gcehsa=r5g eBd  ptro occu=rre n1t  pcaognetsa=i5n
+erH
+OSiT_PnPARSOSG:R EmSeSm:o rtyi cskh=r4i
+ndke pseuncdceenetd eqdu
+oPtAaS Sc:o nmfeimgourrya taicocno
+untPiAnSgS : rmeecmoovreyr ecdh
+argPeAdS St:o  aclurrleontc acotintoani naebro
+ve PmAeSmSo:r memoryy  sqhuroitnak  rseujcecceteedde
+d
+PAPSSA:S Sm:e mporroyc eascsc oquunottian ge nrfeocroverecde
+dP
+ASPS:A SaSl:l occonattiaoinn earb orveea cmheemdo riyt squ ootwan  rperjoeccetesds
+ limit
+PASS: pPrAoScSe:s sc hqiulodt ap reoncfeosrsceesd 
+rPASeSc:l aciomnetda
+iner reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=14
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=24
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=34
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=44
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=54
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=64
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=74
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=84
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=94
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=104
+PAPSASS:S :C PCUP Uw owrokrlkolaoda dm amdaed ep rporgorgersess
+s
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=114
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=124
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=134
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=144
+MULTI_RESULT: A iterations=107425000
+MULTI_RESULT: B iterations=741500000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK_T14_DIAG

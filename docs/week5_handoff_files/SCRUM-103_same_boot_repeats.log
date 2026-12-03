@@ -1,0 +1,403 @@
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+Fresh base filesystem SHA-256: 864a8ca8fe916fb6c9e10cbcbeb5f3876892366259fdf47ba535cd19ed167941
+One boot; sequence forkbombtest ×3, multi_ctest ×3, lifetest ×3; HOST_OK marker after each and final.
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum103_clean_repeats_fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+BOOT
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ 
+setupc1
+PASS: /c1 root fixture ready
+$ 
+REPEAT 1: forkbombtest
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=6
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=11
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=16
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=21
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=26
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=31
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=36
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=41
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=46
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=51
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=56
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=61
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=66
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=71
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=76
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_1$ 
+REPEAT 2: forkbombtest
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=82
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=87
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=92
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=97
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=102
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=107
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=112
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=117
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=122
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=127
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=132
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=137
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=142
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=147
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=152
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_2$ 
+REPEAT 3: forkbombtest
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=158
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=163
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=168
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=173
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=178
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=183
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=188
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=193
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=198
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=203
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=208
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=213
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=218
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=223
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=228
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_3$ 
+REPEAT 4: multi_ctest
+multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTAICNOENRT_ARIENAEDRY_:R EADY:A  Bi di=d4= 5p ipdi=d1=
+1P
+APSASS:S :n anmaemsepsapcaec el elaedaedre rP IPDI D1 
+1
+PAPSASS:S :c ocrroercrte cptr ipvraitvea treoo tr omoatr kmearr
+ker
+PASSP:A SSo:t her contoatihnere rc opnrtiavianteer  fpirlie vbaltoec kfeidl
+e blocPkAeSdS
+: hPoAsStS :f ihloes tb lfoiclkee db
+lockePdA
+SS: pPaArSeSn:t  ptarraevnetr starla vbelroscakle db
+lockPeAdS
+S: crPoAsSsS-:r ocrootss-r otorta vterrasvaelr sballo cbkloecdk
+ed
+PAPASSSS::  ccwwdd  rreemmaaiinsn si nisnisdied er oroto
+ot
+PASS: both containers ready
+PASS: two containers active simultaneously
+PAPSASS:S :rPe lienaAsdee SbpoeStnhd ewnotr kqluooatdas 
+c:o MnUfiLinTgIu_dSeApMePnLdreaEt:inotn 
+q uPAA oprSotcS=:1  pmaegmeosr=a5y   cBc hporanofcr=g1e dp atgoie gsc=u5r
+ruHrOeSnTt_ PcaRoOnGtRaEtSiSn: etr
+PiAcSkSi=:2 o3m6e
+mno
+ry PsAhSrSi:n km esmuocrcye ecdheadr
+gPeAdS St:o  mceumrorreyn ta cccoonutnatiinnegr 
+rePcAoSvSe:r emd
+emPoArSyS :s harlilnokc astuicocne eadbeodv
+e PmAeSmS:o rmye mqouroyt aa crceojuencttiendg
+ recoPveArSeSd:
+ prPoAcSeSs:s  aqlulootcaa teinofno racbeodv
+eP AmSeSm:o rcyo nqtuaoitnae rr erjeeacchteedd 
+its oPwAnS Sp:r opcreoscse slsim iqt
+uota enPfAoSrSc:e dc
+hPiAlSdS :p rcoocnetsasiense rr ercelaacihmeedd 
+its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=246
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=256
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=266
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=276
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=286
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=296
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=306
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=316
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=326
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=336
+PAPSASS:S :C PCUP Uw owrokrlkolaoda dm amdaed ep rporgorgersess
+s
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=346
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=356
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=366
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=376
+MULTI_RESULT: A iterations=132120000
+MULTI_RESULT: B iterations=803185000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_4$ 
+REPEAT 5: multi_ctest
+multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTAICNOENRT_ARIENAEDRY_:R EAA DiYd:= 4B  piidd==15
+ PpAiSS:d =n1a
+mesPApSaSc:e  nlaemaedsepra cPeI Dl e1a
+der PIDP ASS1: 
+correctPA SpSr:i vcaotrer ercoto tp rmiavrakteer 
+root mPaArSkSe:r 
+othePrA ScSo:n toatihneerr  cpornitvaaitnee r fiplrei vbaltoec kfeidl
+e blPoAcSkSe:d 
+hosPtA SfSi:l eh obslto cfkielde
+ bloPcAkSeSd:
+ parPeAnStS :t rpaavreernsta lt rbalvoecrkseadl
+ bloPcAkSeSd:
+ croPsAsS-Sr:o octr otsrsa-vreorosta lt rbalvoecrksaeld 
+blockePdAS
+S: cwd remaiPns AiSnsSi:de  crwod orte
+mains inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASS:PP ArSAeSl:e aisned ebpoeStnhd ewnotr Skqluooatdas 
+coMnUfLi:TgIu_rSaAtMiPoLnE
+: PAA SpSr:o cm=e1m  opryia gcehsa=r5g eBd  ptroo cn=c1u rpraentg ecso=n5t
+aHiOnSeTr_d
+PRPAOSGSR:E SmSe:m otriyc eks=h3r9i0n
+kp esnucdceenetd eqdu
+oPtAaS Sc:o nmfeimgourrya taicocno
+unPtAiSnSg:  rmeecmoovreyr ecdhar
+gPAeSdS :t oa lcluorcraetnito nc oanbotvaei nmeerm
+oPrAyS S: qmueomtoray  rsehjreicntke ds
+uccPeeAdSeSd:
+ PpArSoSc:e smse mqouroyt aa cecnofuonrtciendg
+ rPecAoSvSe:r ecdo
+nPtAaSiSn:e ra lrleoaccahteido ni tasb oovwen  mpermoocreys sq uloitmai tr
+ejectedP
+ASS: cPAhSiSl:d  pprroocceessss eqsu orteac leanifmoerdc
+ed
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=400
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=410
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=420
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=430
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=440
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=450
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=460
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=470
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=480
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=490
+PPAASSSS::  CCPPUU  wworokrlkolaoda d mmaaddee  pprrooggrreesss
+s
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=500
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=510
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=520
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=530
+MULTI_RESULT: A iterations=112265000
+MULTI_RESULT: B iterations=754940000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_5$ 
+REPEAT 6: multi_ctest
+multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTAINER_CROENATDAYI:N A iEdR=_4R EpAiDdY=:1 
+BP AiSdS=: 5n amepsipda=c1e
+PAS Sl:e andaemre sPpIaDc e1 
+leaderP APSISD:  1c
+orrect pPrASivaSt:e  croororte cmta rpkreirv
+ate PrAoSoSt:  moatrhkeerr 
+contPaAiSnSe:r  optrhievra tceo nftialien ebrl opcrkivaetde
+ filPeA SblocSk:e dh
+ost file blPoAScSk:e hdo
+st filePA SbSl:o pcakreedn
+t trPaAvSeSr:s apla rbelontck etdr
+aversalP AbSlSo:c kced
+rossP-ArSoSo:t  ctrroasvse-rrsoaolt  btlroacvkeerdsa
+l blockePdA
+SS: cwPAdS Sr:e mcawidn sr eimnasiindse  irnosoitd
+e root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASPPSA:S Sr:eAlSe Siansd:e  ibnoedpeepntdhe nwdoernktl oequnotta ad sq
+cuoMoUtnLaT If_cSoAniMgPuLrEa:f tAi gpurroact=i1oi nop
+agnPeAsS=S5:  Bm epmroorcy= 1c hpaagr
+geeds =t5o
+ HPOcASuTS_rPrReOnGtSR :E ScmSo:n ttaiicnkee=mr5
+4P4A
+SoSr:y  mcehmaorrgye dsh rtion kc usruccreeendte dc
+oPAnStaSi:n emre
+mPoArSyS :a cmceomuonrtiyn gs hrreicnokv esruecdc
+eePdAeSdS
+:P AaSlSl:o cmaemtoiroyn  aacbocvoeu nmteingm orercyo vqeuroetda
+ rPeAjSeSc:t eadl
+locatioPnA SaSb:o vper omceemsosr yq uqoutoat aen froerjceecdt
+ePdA
+SS: PASS: cproceosnst aquiontea er reacnhfeorced
+PASS: container reachedd it s iotwsn  proocwens sp rloicmeists
+ limit
+PAPSASS:S :c hcihlidl dp rporcoecsessesse sr reeccllaaiimmeedd
+
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=554
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=564
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=574
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=584
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=594
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=604
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=614
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=624
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=634
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=644
+PPAASSSS::  CCPPU Uw orkwolroad kloamda dmea dper opgrrogersess
+s
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=654
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=664
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=674
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=684
+MULTI_RESULT: A iterations=128610000
+MULTI_RESULT: B iterations=814645000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK_REPEAT_6$ 
+REPEAT 7: lifetest
+lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ echo HOST_OK_REPEAT_7$ 
+REPEAT 8: lifetest
+lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ echo HOST_OK_REPEAT_8$ 
+REPEAT 9: lifetest
+lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ echo HOST_OK_REPEAT_9$ echo HOST_OK_AFTER_REPEATS$

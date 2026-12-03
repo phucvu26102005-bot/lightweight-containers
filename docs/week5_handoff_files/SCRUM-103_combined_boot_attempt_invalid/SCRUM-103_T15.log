@@ -1,0 +1,35 @@
+SCRUM-103 T15 — Create/destroy lifecycle, 3 repeated runs in this boot
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+lifetest
+FAIL create-destroy-reuse: first cont_create failed
+FAIL 100-create-enter-exit-destroy-cycles: setup, enter/PID 1, wait, or destroy failed
+FAIL destroy-live-process: container or pipe setup failed
+FAIL destroy-zombie-before-wait: container or pipe setup failed
+FAIL destroy-from-inside: container member was allowed to destroy
+FAIL destroy-twice: second destroy was not rejected
+PASS invalid-destroy-ids
+FAIL fresh-slot-state: cont_create failed
+Lifecycle tests: 7 failure(s)
+$ echo HOST_OK_T15_repeat_1$ lifetest
+FAIL create-destroy-reuse: first cont_create failed
+FAIL 100-create-enter-exit-destroy-cycles: setup, enter/PID 1, wait, or destroy failed
+FAIL destroy-live-process: container or pipe setup failed
+FAIL destroy-zombie-before-wait: container or pipe setup failed
+FAIL destroy-from-inside: container member was allowed to destroy
+FAIL destroy-twice: second destroy was not rejected
+PASS invalid-destroy-ids
+FAIL fresh-slot-state: cont_create failed
+Lifecycle tests: 7 failure(s)
+$ echo HOST_OK_T15_repeat_2$ lifetest
+FAIL create-destroy-reuse: first cont_create failed
+FAIL 100-create-enter-exit-destroy-cycles: setup, enter/PID 1, wait, or destroy failed
+FAIL destroy-live-process: container or pipe setup failed
+FAIL destroy-zombie-before-wait: container or pipe setup failed
+FAIL destroy-from-inside: container member was allowed to destroy
+FAIL destroy-twice: second destroy was not rejected
+PASS invalid-destroy-ids
+FAIL fresh-slot-state: cont_create failed
+Lifecycle tests: 7 failure(s)
+$ echo HOST_OK_T15_repeat_3$

@@ -1,0 +1,9 @@
+SCRUM-103 T08 — Memory quota rejection
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+FAIL: Container setup
+$ echo HOST_OK_T08_memory_above_quota$

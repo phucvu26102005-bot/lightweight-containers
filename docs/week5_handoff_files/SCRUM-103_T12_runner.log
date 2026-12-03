@@ -1,0 +1,18 @@
+Running 2/20 workers=1
+2/20 workers=1  5/5 PASS  runtime=24832929..24868074  ratio=9.24..11.76%  peak=811912
+Running 2/20 workers=2
+2/20 workers=2  5/5 PASS  runtime=24756267..28921129  ratio=4.48..6.65%  peak=2002143
+Running 2/20 workers=3
+2/20 workers=3  5/5 PASS  runtime=36850766..40916369  ratio=5.20..6.16%  peak=3002520
+Running 5/20 workers=1
+5/20 workers=1  5/5 PASS  runtime=57879626..57944117  ratio=22.85..26.13%  peak=832342
+Running 5/20 workers=2
+5/20 workers=2  5/5 PASS  runtime=70800792..71001366  ratio=16.39..17.77%  peak=1801495
+Running 5/20 workers=3
+5/20 workers=3  5/5 PASS  runtime=72815012..74833743  ratio=10.13..11.77%  peak=2678226
+Running 10/20 workers=1
+10/20 workers=1  5/5 PASS  runtime=111851674..113008413  ratio=46.19..61.06%  peak=809555
+Running 10/20 workers=2
+10/20 workers=2  5/5 PASS  runtime=118951651..122986139  ratio=25.48..28.58%  peak=1814124
+Running 10/20 workers=3
+10/20 workers=3  5/5 PASS  runtime=138965924..139104444  ratio=17.80..21.87%  peak=2854982

@@ -1,0 +1,14 @@
+SCRUM-103 T14 — Multiple containers, 3 repeated runs in this boot
+Kernel commit: bbf45f0fafda30835a989f450ec03046fee5d466
+QEMU: qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+FAIL: container configuration
+$ echo HOST_OK_T14_repeat_1$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+FAIL: root fixture setup
+$ echo HOST_OK_T14_repeat_2$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+FAIL: root fixture setup
+$ echo HOST_OK_T14_repeat_3$
