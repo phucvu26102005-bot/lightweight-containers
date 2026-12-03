@@ -9,7 +9,7 @@ So sánh kernel:
 - Năm boot độc lập cho mỗi kernel, chạy xen kẽ. Mỗi boot chạy bench_cpu (100 ticks), bench_mem (32 trang) và bench_proc (100 fork/wait).
 
 Kết quả chính (mean ± sample SD, n=5):
-- bench_cpu iterations/100 ticks: baseline 592903.2 ± 22488.57; tích hợp 613364.6 ± 26574.78; +20461.4 (+3.450%). Chênh lệch nhỏ hơn SD từng nhóm, chưa phân biệt được với nhiễu quan sát.
+- bench_cpu iterations/100 ticks: baseline 592903.2 ± 22488.57; tích hợp 613364.6 ± 26574.78; +20461.4 (+3.451%). Chênh lệch nhỏ hơn SD từng nhóm, chưa phân biệt được với nhiễu quan sát.
 - bench_mem bytes used/recovered: cả hai 131072 ± 0 / 131072 ± 0; chênh lệch 0%.
 - bench_proc elapsed ticks: cả hai 1 ± 0; 100/100 fork thành công ở mọi lượt; process slots và RAM trở về cùng giá trị trước mỗi lượt.
 - Free RAM trước bench_mem: baseline 133255168 bytes; tích hợp 133251072 bytes, chênh −4096 bytes (−0.003074%). Không đủ căn cứ để quy nguyên nhân.

@@ -17,7 +17,7 @@ So sánh kernel baseline tuần 3 tại `0718ae5f611454de4d4ace36239ddfad8b293dc
 
 | Chỉ số | Baseline 0718ae5 (từng lượt) | Mean ± SD | Integrated 006f127 (từng lượt) | Mean ± SD | Chênh lệch trung bình | Tương đối |
 |---|---|---:|---|---:|---:|---:|
-| `bench_cpu` iterations / 100 ticks | 597922, 613291, 614338, 573059, 565906 | 592903.2 ± 22488.57 | 636960, 626893, 633530, 580393, 589047 | 613364.6 ± 26574.78 | +20461.4 iterations | +3.450% |
+| `bench_cpu` iterations / 100 ticks | 597922, 613291, 614338, 573059, 565906 | 592903.2 ± 22488.57 | 636960, 626893, 633530, 580393, 589047 | 613364.6 ± 26574.78 | +20461.4 iterations | +3.451% |
 | `bench_cpu` elapsed ticks | 100, 100, 100, 100, 100 | 100 ± 0 | 100, 100, 100, 100, 100 | 100 ± 0 | 0 ticks | 0% |
 | `bench_mem` bytes used | 131072 × 5 | 131072 ± 0 | 131072 × 5 | 131072 ± 0 | 0 bytes | 0% |
 | `bench_mem` bytes recovered | 131072 × 5 | 131072 ± 0 | 131072 × 5 | 131072 ± 0 | 0 bytes | 0% |
