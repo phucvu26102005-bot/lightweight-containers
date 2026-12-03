@@ -32,10 +32,10 @@
 | T06 | Ngăn chặn fork bomb có giới hạn | PASS | scrum97_T06_forkbomb.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
 | T07 | Cấp phát RAM dưới giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
 | T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL INCONCLUSIVE | [Regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL OOM INCONCLUSIVE | [Regression](week5_handoff_files/SCRUM-100_integration_regression.txt), [handoff SCRUM-100](week5_handoff_files/SCRUM-100_handoff.md) |
 | T10 | Giới hạn thời gian CPU | PASS | [Regression SCRUM-99](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 | T11 | Làm mới quota CPU theo chu kỳ | PASS | [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
-| T12 | An toàn CPU trên nhiều hart | PASS trong phạm vi soft quota đã kiểm thử | [F3](week5_handoff_files/SCRUM-99_integration_regression.txt), [ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
+| T12 | An toàn CPU trên nhiều hart | PASS chức năng trong workload đã kiểm thử; mốc tham chiếu 3.000.000 vượt 1 lần (3.001.804); quota vẫn soft | [F3](week5_handoff_files/SCRUM-99_integration_regression.txt), [ma trận tích hợp](week5_handoff_files/SCRUM-99_integration_overshoot.txt), [SCRUM-99.6 log](week5_handoff_files/SCRUM-99.6_cpu_overshoot.txt), [regression](week5_handoff_files/SCRUM-99.6_final_regression.txt) |
 | T13 | Ngăn thoát khỏi thư mục gốc | PASS | scrum97_T13_root.log |
 | T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
 | T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log, [lifetest trên bản tích hợp](week5_handoff_files/SCRUM-99_integration_regression.txt) |
@@ -68,7 +68,7 @@ Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại t
 - Bộ nhớ trở về 0 sau khi container kết thúc.
 - Kết quả: 0 failures.
 
-SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG của M01–M04. PHYSICAL giữ trạng thái INCONCLUSIVE vì thiếu dấu vết trực tiếp từ allocator.
+SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG của M01–M04. PHYSICAL giữ trạng thái INCONCLUSIVE vì thiếu dấu vết trực tiếp từ allocator. T09 vẫn PARTIAL cho đến khi có bằng chứng physical OOM theo D16; không tính kết quả quota hoặc suy luận từ RAM thấp là bằng chứng OOM.
 
 ### T10–T12 – Giới hạn CPU
 
@@ -77,7 +77,7 @@ SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG củ
 - Kiểm thử CPU quota thành công.
 - Kiểm thử nhiều tiến trình dùng chung quota thành công.
 - Hai container có quota riêng biệt hoạt động bình thường.
-- Vẫn tồn tại hiện tượng vượt quota tạm thời trên nhiều hart.
+- Vẫn tồn tại hiện tượng vượt quota tạm thời trên nhiều hart. Trong lượt SCRUM-99.6, một cấu hình 5/20 với 3 worker ghi nhận 3.001.804 đơn vị runtime, vượt mốc tham chiếu 3.000.000 đúng 1.804; đây là soft quota và mốc tham chiếu chưa được chứng minh là cận cứng. Nguồn: [log SCRUM-99.6](week5_handoff_files/SCRUM-99.6_cpu_overshoot.txt), [phân tích](cpu_quota_design.md), mục 12.4.
 - SCRUM-99 dành một lượt dispatch ngoại lệ tại một thời điểm cho mỗi container để tiến trình có thể nhả inode sleeplock. Bài F3 và ma trận overshoot dùng QEMU 3 hart và bản sao ảnh đĩa riêng.
 
 ### T13 – Cách ly thư mục gốc
