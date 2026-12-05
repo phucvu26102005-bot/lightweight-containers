@@ -1,0 +1,412 @@
+SCRUM-105 · T12 / F3 · Kiểm chứng inode sleeplock
+Ngày 04/12/2026 (UTC+7)
+
+Nhánh scrum-99-100, HEAD 440141a61250724772a25fcf6a795655f2a13c97.
+Môi trường: QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+QEMU virt, 3 hart, 128 MiB, virtio-blk, ảnh xv6 4.000 block.
+Mỗi phiên QEMU nhận bản sao riêng từ ảnh thử mới build. SHA-256 ảnh nguồn
+được kiểm tra trước/sau từng phiên. Một số guest chạy đồng thời trên host.
+Lệnh build chuẩn: make -j8 CPUS=3 kernel/kernel fs.img
+Lệnh build trace: make -j8 CPUS=3 CPU_OVERSHOOT_TRACE=1 kernel/kernel fs.img
+SHA-256 kernel chuẩn: adad8541572acd67286088c28c2001d67771871ca6a7e1099ea3e933221fcdb1
+SHA-256 kernel trace: 5df3b59151b624d25067eb013c5541d0dae18034269e431bab37aeb423751f8f
+SHA-256 fs.img ở cả hai bản: 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+Cả ba mã băm khớp SCRUM-103. Log console giữ nguyên thông báo chương trình,
+chuyển kết thúc dòng về LF và bỏ khoảng trắng cuối dòng.
+
+=== Cách đo và kết quả ===
+Chạy cpusleeptest trên bản chuẩn với sáu phiên QEMU độc lập, gồm ba phiên
+trong đợt hồi quy và ba phiên bổ sung khi ma trận gần hoàn tất. Mỗi phiên chạy
+ba lượt quota 0 (đối chứng) và ba lượt quota 1/20, bốn phép đo mỗi lượt.
+Số tick bên dưới là độ trễ đầu-cuối fstat() theo uptime(), gồm đường syscall
+và có thể gồm chờ khóa, với inode dùng chung và inode đối chứng riêng.
+Xác nhận đủ 144 phép đo, 36 lượt hoàn tất, cleanup của holder và fixture,
+hai mẫu tài nguyên host trùng nhau và shell trả HOST_OK mỗi phiên.
+Ngưỡng F3 là shared <= 40 tick. Giao thức đồng bộ không ghi thời điểm thực
+tế lấy/nhả khóa. Kết luận về deadlock giới hạn trong các lượt kiểm thử này.
+
+Ba phiên hồi quy
+| Phiên QEMU | Mẫu | Đỉnh shared quota 0 | Đỉnh shared quota 1/20 | Đỉnh control | Đỉnh chung |
+|---|---:|---:|---:|---:|---:|
+| 1 | 24 | 7 | 6 | 0 | 7 |
+| 2 | 24 | 7 | 7 | 1 | 7 |
+| 3 | 24 | 6 | 5 | 0 | 6 |
+
+Ba phiên bổ sung
+| Phiên QEMU | Mẫu | Đỉnh shared quota 0 | Đỉnh shared quota 1/20 | Đỉnh control | Đỉnh chung |
+|---|---:|---:|---:|---:|---:|
+| 1 | 24 | 3 | 4 | 0 | 4 |
+| 2 | 24 | 6 | 4 | 0 | 6 |
+| 3 | 24 | 5 | 7 | 0 | 7 |
+
+
+=== Nhật ký console: f3-1 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-zq2sbr5x/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=7 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Nhật ký console: f3-2 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-2cdslqck/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=4 control=1 ok=1
+F3_RESULT quota=0 trial=2 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=7 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=6 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=7 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Nhật ký console: f3-3 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-1ptzvatj/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=6 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Nhật ký console: f3-1 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-85qgt5c7/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=4 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Nhật ký console: f3-2 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-kqf9zvio/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=6 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=4 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=6 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=6 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Nhật ký console: f3-3 ===
+QEMU: -machine virt -bios none -kernel standard/kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum105-disk-tclkyzoa/fs.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=4 holder=5 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=4 holder=6 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=4 holder=7 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=4 holder=8 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=4 holder=9 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=7 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=7 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=4 holder=10 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=5 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=7 files_cleanup=1
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated

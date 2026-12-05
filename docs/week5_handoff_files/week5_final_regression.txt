@@ -1,0 +1,2491 @@
+SCRUM-103 — Full Regression
+HEAD 440141a61250724772a25fcf6a795655f2a13c97
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+QEMU: virt, BIOS none, 3 harts, 128 MiB, virtio-blk, 4000-block xv6 filesystem.
+Build: make -j8 CPUS=3 kernel/kernel fs.img
+Trace build: make -j8 CPUS=3 CPU_OVERSHOOT_TRACE=1 kernel/kernel fs.img
+Standard kernel SHA-256 adad8541572acd67286088c28c2001d67771871ca6a7e1099ea3e933221fcdb1
+Standard fs.img SHA-256 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+Trace kernel SHA-256 5df3b59151b624d25067eb013c5541d0dae18034269e431bab37aeb423751f8f
+Trace fs.img SHA-256 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+Both builds used the same git archive. Each QEMU group booted from a private copy.
+Both linkers warned about RWX load segments in kernel/kernel and user/_forktest.
+
+=== T01–T16 verdicts ===
+T01 PASS | test_sysinfo | Boot ba hart, init mở shell, sysinfo trả kết quả.
+T02 PASS | hello | Chạy ELF user, có output kỳ vọng và shell phản hồi.
+T03 PASS | pidns_test | PID namespace độc lập, đúng phạm vi kill/wait và thu hồi sau khi PID 1 thoát.
+T04 PASS | ctest | Đạt đúng 3 tiến trình, lần fork thứ ba bị từ chối.
+T05 PASS | ctest | Reap 2 child, count về 1 và fork lại thành công.
+T06 PASS | forkbombtest | Fork có giới hạn, host tiến triển, tiến trình và RAM được thu hồi.
+T07 PASS | memquotatest | Cấp phát eager/lazy trong quota và accounting đúng.
+T08 PASS | memquotatest | Từ chối cấp phát, entry, fork và exec vượt quota.
+T09 PARTIAL · quota PASS, PHYSICAL INCONCLUSIVE | memquotatest, memfaulttest M01–M04 | Rollback và thu hồi, phân loại theo CONTROL, QUOTA, WATCHDOG và PHYSICAL.
+T10 PASS | cputest | Workload bị giới hạn CPU, host tiếp tục tiến triển.
+T11 PASS | cputest | Container tiến triển trong cả 10 cửa sổ 20 tick.
+T12 PASS trong phạm vi soft quota | cpusleeptest, cpulocktest, cpusafetytest, cpuisotest, test-cpu-overshoot.py | Locking và soft quota trên 3 hart, F3 đạt ngưỡng 40 tick, đủ phép đo và thu hồi worker.
+T13 PASS | setupc1, roottest, chroottest, ptest_neg | Root cô lập, chroot/chdir đúng, kiểm tra quyền cấu hình đạt.
+T14 PASS | multi_ctest | Hai container đồng thời cách ly PID/root/quota, thu hồi tài nguyên.
+T15 PASS | setupc1, lifetest | Destroy/reuse, từ chối khi có process và trạng thái slot mới đúng.
+T16 PASS | usertests -q | ALL TESTS PASSED và HOST_OK.
+Extra forktest: PASS
+Extra SCRUM-100.4: PASS
+BLOCKED: 0.
+T12 initial grouped run: cpusleeptest and cpulocktest used the seven non-host descriptors before cpusafetytest reached setup. Initial transcript retained. The four CPU guest tests were rerun on separate fresh images.
+PHYSICAL M01–M04: 4/4 INCONCLUSIVE.
+PHYSICAL M01–M04: separate guest per case, one attempt each. Direct allocator traces and three independent repetitions per case under D16 remain outstanding.
+T12 trace: 45/45 valid runs, peak=3001321, samples above D15 reference 3000000: 1.
+Trace validity and worker cleanup do not establish a hard overshoot bound.
+
+=== T01 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$
+T01 PASS
+
+=== T02 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ hello
+kernel: hello() called by pid 3 (running in kernel)
+NguyenAnhTuan_20233698 hello
+ Task 1 week 1
+$ echo HOST_OK
+HOST_OK
+$
+T02 PASS
+
+=== T03 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ echo HOST_OK
+HOST_OK
+$
+T03 PASS
+
+=== T04 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 1
+Container 1: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 1: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T04 PASS
+
+=== T05 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 1
+Container 1: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 1: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T05 PASS
+
+=== T06 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=2
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=7
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=12
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=17
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=22
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=27
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=32
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=37
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=42
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=47
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=52
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=57
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=62
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=67
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=72
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T06 PASS
+
+=== T07-T09 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Created lazusertrap(): unexpecyted scause 0x f pid=7
+a            sepc=0x558 stval=0x1b000
+llocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T07-T09 PASS
+
+=== T09-M01 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 control
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+$ memfaulttest 1 quota
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-M01 PASS
+
+=== T09-M02 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 2 control
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+$ memfaulttest 2 quota
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=9 worker=8 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-M02 PASS
+
+=== T09-M03 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 3 control
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+$ memfaulttest 3 quota
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-M03 PASS
+
+=== T09-M04 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4 control
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MFM_FW_ALTACZHYDO tG aprigd=e5t =w0oxr0k0er=040000 0ho0g0306000
+=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+$ memfaulttest 4 quota
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 woMF_LArZkYe rt=a7r gheotg==0-x10 de0a0d0l0i0n0e0_0t0i3ck0s=610080
+0
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-M04 PASS
+
+=== T09-W01 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-W01 PASS
+
+=== T09-W02 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-W02 PASS
+
+=== T09-W03 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-W03 PASS
+
+=== T09-W04 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pidMF_LAZY=6 wo target=0x0000rker=4 hog=5 deadline_tick000000306s000
+=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$
+T09-W04 PASS
+
+=== T09-P01 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 physical
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=7 worker=6 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+MF_PHASE M01 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=10 worker=8 hog=9 deadline_ticks=180
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1295 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28843
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M01 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$
+T09-P01 INCONCLUSIVE: no direct kalloc return evidence
+
+=== T09-P02 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2 physical
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+MF_PHASE M02 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=2063 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28076
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M02 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$
+T09-P02 INCONCLUSIVE: no direct kalloc return evidence
+
+=== T09-P03 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3 physical
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=7 worker=6 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+MF_PHASE M03 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=10 worker=8 hog=9 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1293 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28845
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M03 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$
+T09-P03 INCONCLUSIVE: no direct kalloc return evidence
+
+=== T09-P04 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4 physical
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG piMdF=_5L AwZoYr ktearr=g4e th=og0=x0-010 0d0e00a0d0l0i3n0e6_0t0ick0s=
+180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOMFG_L ApZiYd =t7a rwgoertk=e0rx=060 0h0o0g0=0-010 0d3e0a6d0l0i0n
+e_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=6
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+MF_PHASE M04 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCMF_LAHZY target=D0x0000O0000G003060 00
+pid=10 worker=8 hog=9 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=0 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=8
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=781 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=29356
+MF_PHYSICAL armed=1 started=1 result=0 evidence=GDB_REQUIRED
+MF_RESULT M04 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$
+T09-P04 INCONCLUSIVE: no direct kalloc return evidence
+
+=== T10-T11 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+cont_info before workload: id=1 period=20 quota=5 used=0
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 22
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 42
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 62
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 82
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 102
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 122
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 142
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 162
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 182
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 202
+cont_info during workload: id=1 period=20 quota=5 used=1
+A window 1 (20 ticks): 34279000 iterations
+A window 2 (20 ticks): 14005000 iterations
+A window 3 (20 ticks): 15865000 iterations
+A window 4 (20 ticks): 14024000 iterations
+A window 5 (20 ticks): 10467000 iterations
+A window 6 (20 ticks): 10648000 iterations
+A window 7 (20 ticks): 9584000 iterations
+A window 8 (20 ticks): 13781000 iterations
+A window 9 (20 ticks): 10584000 iterations
+A window 10 (20 ticks): 13525000 iterations
+RESULT: container A iterations=146762000 zero_windows=0
+RESULT: host B iterations=588273000
+cont_info after workload: id=1 period=20 quota=5 used=1
+=== CPU QUOTA TEST PASS ===
+$ echo HOST_OK
+HOST_OK
+$
+T10-T11 PASS
+
+=== T12 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=3 holder=4 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=3 holder=5 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=4 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=4 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=3 holder=6 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=2 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=2 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=2 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=3 holder=7 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=3 holder=8 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=2 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=3 holder=9 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=2 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=4 files_cleanup=1
+$ cpulocktest
+=== SCRUM-95 CPU LOCK TEST ===
+LOCK_RESULT: worker=B rounds=100 elapsed=5 ticks
+PASS: worker 12 completed
+LOCK_RESULT: worker=A rounds=100 elapsed=41 ticks
+PASS: worker 11 completed
+=== CPU LOCK TEST: 0 failures ===
+$ cpusafetytest
+=== SCRUM-95 CPU SAFETY TEST ===
+
+[CPU-S01] Short-burst workload
+FAIL: container setup
+
+[CPU-S02] Multi-worker shared quota
+FAIL: container setup
+
+[CPU-S02] Unlimited CPU reference
+FAIL: container setup
+
+=== CPU SAFETY TEST: 3 failures ===
+$
+T12 FAIL cpusafetytest: guest reported FAIL
+
+=== T13 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ chroottest /c1
+Changing root to: /c1
+chroot succeeded
+chdir to new root succeeded
+$ ptest_neg
+=== CONTAINER PERMISSION TEST ===
+PASS: host chroot rejects regular file
+PASS: host chroot rejects missing path
+PASS: cont_info rejects negative id
+PASS: cont_info rejects out-of-range id
+PASS: host cont_info works
+PASS: host may enter the current host container
+PASS: same-container enter does not change process count
+PASS: host can create a container
+PASS: new container info is available
+PASS: host cannot enter a container without a root
+PASS: rejected rootless entry does not reserve a process slot
+PASS: host container root cannot be configured
+PASS: host can configure a root before entry
+PASS: host can enter the new container
+PASS: container cannot create a container
+PASS: container cannot enter host
+PASS: container cannot enter another container
+PASS: container cannot chroot
+PASS: container cannot set a root
+PASS: container cannot set CPU quota
+PASS: container cannot set memory quota
+PASS: cont_info remains available inside container
+PASS: cont_info for host remains available inside container
+=== PERMISSION TEST FINISHED: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T13 PASS
+
+=== T14 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CONTAINER_READY: CA id=ONTAINER_READY: B id=12 pid=1
+PASS: pid =1
+nPASS: nameasmpace elseapdaerce leader PID 1
+PASS: correct private root marker
+PASS: other container private file blocked
+PASS: host file blocked
+PASS: parent traversal blocked
+PASS: cross-root tPID 1r
+avePrsal blocAkSS:ed
+PASS: cwd remains  icnosrirdeec tr oporti
+vate root marker
+PASS: other container private file blocked
+PASS: host file blocked
+PASS: parent traversal blocked
+PASS: cross-root traversal blocked
+PASS: cwd remains inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASS: release both workloads
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=6
+PASS: independent quota configuration
+PASS: memory charged to currePnt cAontaiSnS:e r
+inPASSd: memoery shripenk ndseucntc equota econfiguration
+PAdSS: memory charged to current container
+PASS: memory shrink succeeded
+PASS: memory accounting recovered
+PAeSdS
+PASS: memory accou:n ting recoverealldoc
+PASatS: alloicatonion above memory quota rejected
+PASS: process quota enforced
+PASS: container reached its own process limit
+ above memory quota rejecteMULTI_SAMPLE: A pPASS: child
+PASSd processes recroc=4 pages=20 B proc=1 pages=5
+Hlaimed
+OST_PROGRESS: tick=26
+: process quota enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=36
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=46
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=56
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=66
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=76
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=86
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=96
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=106
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=116
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=126
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=136
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=146
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=156
+MULTI_RESULT: A iterations=73090000
+MULTI_RESULT: B iterations=455745000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T14 PASS
+
+=== T15 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ echo HOST_OK
+HOST_OK
+$
+T15 PASS
+
+=== T16 ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ usertests -q
+usertests starting
+test copyin: OK
+test copyout: OK
+test copyinstr1: OK
+test copyinstr2: OK
+test copyinstr3: OK
+test rwsbrk: OK
+test truncate1: OK
+test truncate2: OK
+test truncate3: OK
+test openiput: OK
+test exitiput: OK
+test iput: OK
+test opentest: OK
+test writetest: OK
+test writebig: OK
+test createtest: OK
+test dirtest: OK
+test exectest: OK
+test pipe1: OK
+test killstatus: OK
+test killzero: OK
+test preempt: kill... wait... OK
+test exitwait: OK
+test reparent: OK
+test twochildren: OK
+test forkfork: OK
+test forkforkfork: OK
+test reparent2: OK
+test mem: OK
+test sharedfd: OK
+test fourfiles: OK
+test createdelete: OK
+test unlinkread: OK
+test linktest: OK
+test concreate: OK
+test linkunlink: OK
+test subdir: OK
+test bigwrite: OK
+test bigfile: OK
+test fourteen: OK
+test rmdot: OK
+test dirfile: OK
+test iref: OK
+test forktest: OK
+test sbrkbasic: OK
+test sbrkmuch: OK
+test kernmem: usertrap(): unexpected scause 0xd pid=6476
+            sepc=0x1b44 stval=0x80000000
+usertrap(): unexpected scause 0xd pid=6477
+            sepc=0x1b44 stval=0x8000c350
+usertrap(): unexpected scause 0xd pid=6478
+            sepc=0x1b44 stval=0x800186a0
+usertrap(): unexpected scause 0xd pid=6479
+            sepc=0x1b44 stval=0x800249f0
+usertrap(): unexpected scause 0xd pid=6480
+            sepc=0x1b44 stval=0x80030d40
+usertrap(): unexpected scause 0xd pid=6481
+            sepc=0x1b44 stval=0x8003d090
+usertrap(): unexpected scause 0xd pid=6482
+            sepc=0x1b44 stval=0x800493e0
+usertrap(): unexpected scause 0xd pid=6483
+            sepc=0x1b44 stval=0x80055730
+usertrap(): unexpected scause 0xd pid=6484
+            sepc=0x1b44 stval=0x80061a80
+usertrap(): unexpected scause 0xd pid=6485
+            sepc=0x1b44 stval=0x8006ddd0
+usertrap(): unexpected scause 0xd pid=6486
+            sepc=0x1b44 stval=0x8007a120
+usertrap(): unexpected scause 0xd pid=6487
+            sepc=0x1b44 stval=0x80086470
+usertrap(): unexpected scause 0xd pid=6488
+            sepc=0x1b44 stval=0x800927c0
+usertrap(): unexpected scause 0xd pid=6489
+            sepc=0x1b44 stval=0x8009eb10
+usertrap(): unexpected scause 0xd pid=6490
+            sepc=0x1b44 stval=0x800aae60
+usertrap(): unexpected scause 0xd pid=6491
+            sepc=0x1b44 stval=0x800b71b0
+usertrap(): unexpected scause 0xd pid=6492
+            sepc=0x1b44 stval=0x800c3500
+usertrap(): unexpected scause 0xd pid=6493
+            sepc=0x1b44 stval=0x800cf850
+usertrap(): unexpected scause 0xd pid=6494
+            sepc=0x1b44 stval=0x800dbba0
+usertrap(): unexpected scause 0xd pid=6495
+            sepc=0x1b44 stval=0x800e7ef0
+usertrap(): unexpected scause 0xd pid=6496
+            sepc=0x1b44 stval=0x800f4240
+usertrap(): unexpected scause 0xd pid=6497
+            sepc=0x1b44 stval=0x80100590
+usertrap(): unexpected scause 0xd pid=6498
+            sepc=0x1b44 stval=0x8010c8e0
+usertrap(): unexpected scause 0xd pid=6499
+            sepc=0x1b44 stval=0x80118c30
+usertrap(): unexpected scause 0xd pid=6500
+            sepc=0x1b44 stval=0x80124f80
+usertrap(): unexpected scause 0xd pid=6501
+            sepc=0x1b44 stval=0x801312d0
+usertrap(): unexpected scause 0xd pid=6502
+            sepc=0x1b44 stval=0x8013d620
+usertrap(): unexpected scause 0xd pid=6503
+            sepc=0x1b44 stval=0x80149970
+usertrap(): unexpected scause 0xd pid=6504
+            sepc=0x1b44 stval=0x80155cc0
+usertrap(): unexpected scause 0xd pid=6505
+            sepc=0x1b44 stval=0x80162010
+usertrap(): unexpected scause 0xd pid=6506
+            sepc=0x1b44 stval=0x8016e360
+usertrap(): unexpected scause 0xd pid=6507
+            sepc=0x1b44 stval=0x8017a6b0
+usertrap(): unexpected scause 0xd pid=6508
+            sepc=0x1b44 stval=0x80186a00
+usertrap(): unexpected scause 0xd pid=6509
+            sepc=0x1b44 stval=0x80192d50
+usertrap(): unexpected scause 0xd pid=6510
+            sepc=0x1b44 stval=0x8019f0a0
+usertrap(): unexpected scause 0xd pid=6511
+            sepc=0x1b44 stval=0x801ab3f0
+usertrap(): unexpected scause 0xd pid=6512
+            sepc=0x1b44 stval=0x801b7740
+usertrap(): unexpected scause 0xd pid=6513
+            sepc=0x1b44 stval=0x801c3a90
+usertrap(): unexpected scause 0xd pid=6514
+            sepc=0x1b44 stval=0x801cfde0
+usertrap(): unexpected scause 0xd pid=6515
+            sepc=0x1b44 stval=0x801dc130
+OK
+test MAXVAplus: usertrap(): unexpected scause 0xf pid=6517
+            sepc=0x1bda stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6518
+            sepc=0x1bda stval=0x8000000000
+usertrap(): unexpected scause 0xf pid=6519
+            sepc=0x1bda stval=0x10000000000
+usertrap(): unexpected scause 0xf pid=6520
+            sepc=0x1bda stval=0x20000000000
+usertrap(): unexpected scause 0xf pid=6521
+            sepc=0x1bda stval=0x40000000000
+usertrap(): unexpected scause 0xf pid=6522
+            sepc=0x1bda stval=0x80000000000
+usertrap(): unexpected scause 0xf pid=6523
+            sepc=0x1bda stval=0x100000000000
+usertrap(): unexpected scause 0xf pid=6524
+            sepc=0x1bda stval=0x200000000000
+usertrap(): unexpected scause 0xf pid=6525
+            sepc=0x1bda stval=0x400000000000
+usertrap(): unexpected scause 0xf pid=6526
+            sepc=0x1bda stval=0x800000000000
+usertrap(): unexpected scause 0xf pid=6527
+            sepc=0x1bda stval=0x1000000000000
+usertrap(): unexpected scause 0xf pid=6528
+            sepc=0x1bda stval=0x2000000000000
+usertrap(): unexpected scause 0xf pid=6529
+            sepc=0x1bda stval=0x4000000000000
+usertrap(): unexpected scause 0xf pid=6530
+            sepc=0x1bda stval=0x8000000000000
+usertrap(): unexpected scause 0xf pid=6531
+            sepc=0x1bda stval=0x10000000000000
+usertrap(): unexpected scause 0xf pid=6532
+            sepc=0x1bda stval=0x20000000000000
+usertrap(): unexpected scause 0xf pid=6533
+            sepc=0x1bda stval=0x40000000000000
+usertrap(): unexpected scause 0xf pid=6534
+            sepc=0x1bda stval=0x80000000000000
+usertrap(): unexpected scause 0xf pid=6535
+            sepc=0x1bda stval=0x100000000000000
+usertrap(): unexpected scause 0xf pid=6536
+            sepc=0x1bda stval=0x200000000000000
+usertrap(): unexpected scause 0xf pid=6537
+            sepc=0x1bda stval=0x400000000000000
+usertrap(): unexpected scause 0xf pid=6538
+            sepc=0x1bda stval=0x800000000000000
+usertrap(): unexpected scause 0xf pid=6539
+            sepc=0x1bda stval=0x1000000000000000
+usertrap(): unexpected scause 0xf pid=6540
+            sepc=0x1bda stval=0x2000000000000000
+usertrap(): unexpected scause 0xf pid=6541
+            sepc=0x1bda stval=0x4000000000000000
+usertrap(): unexpected scause 0xf pid=6542
+            sepc=0x1bda stval=0x8000000000000000
+OK
+test sbrkfail: OK
+test sbrkarg: OK
+test validatetest: OK
+test bsstest: OK
+test bigargtest: OK
+test argptest: OK
+test stacktest: usertrap(): unexpected scause 0xd pid=6562
+            sepc=0x1c2e stval=0x10e80
+OK
+test nowrite: usertrap(): unexpected scause 0xf pid=6564
+            sepc=0x1cd8 stval=0x0
+usertrap(): unexpected scause 0xf pid=6565
+            sepc=0x1cd8 stval=0x80000000
+usertrap(): unexpected scause 0xf pid=6566
+            sepc=0x1cd8 stval=0x3fffffe000
+usertrap(): unexpected scause 0xf pid=6567
+            sepc=0x1cd8 stval=0x3ffffff000
+usertrap(): unexpected scause 0xf pid=6568
+            sepc=0x1cd8 stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6569
+            sepc=0x1cd8 stval=0xffffffffffffffff
+OK
+test pgbug: OK
+test sbrkbugs: usertrap(): unexpected scause 0xc pid=6572
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xc pid=6573
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xd pid=6574
+            sepc=0x574c stval=0x11e98
+OK
+test sbrklast: OK
+test sbrk8000: OK
+test badarg: OK
+test lazy_alloc: OK
+test lazy_unmap: usertrap(): unexpected scause 0xf pid=6580
+            sepc=0x4a3e stval=0x13000
+usertrap(): unexpected scause 0xf pid=6581
+            sepc=0x4a3e stval=0x1013000
+usertrap(): unexpected scause 0xf pid=6582
+            sepc=0x4a3e stval=0x2013000
+usertrap(): unexpected scause 0xf pid=6583
+            sepc=0x4a3e stval=0x3013000
+usertrap(): unexpected scause 0xf pid=6584
+            sepc=0x4a3e stval=0x4013000
+usertrap(): unexpected scause 0xf pid=6585
+            sepc=0x4a3e stval=0x5013000
+usertrap(): unexpected scause 0xf pid=6586
+            sepc=0x4a3e stval=0x6013000
+usertrap(): unexpected scause 0xf pid=6587
+            sepc=0x4a3e stval=0x7013000
+usertrap(): unexpected scause 0xf pid=6588
+            sepc=0x4a3e stval=0x8013000
+usertrap(): unexpected scause 0xf pid=6589
+            sepc=0x4a3e stval=0x9013000
+usertrap(): unexpected scause 0xf pid=6590
+            sepc=0x4a3e stval=0xa013000
+usertrap(): unexpected scause 0xf pid=6591
+            sepc=0x4a3e stval=0xb013000
+usertrap(): unexpected scause 0xf pid=6592
+            sepc=0x4a3e stval=0xc013000
+usertrap(): unexpected scause 0xf pid=6593
+            sepc=0x4a3e stval=0xd013000
+usertrap(): unexpected scause 0xf pid=6594
+            sepc=0x4a3e stval=0xe013000
+usertrap(): unexpected scause 0xf pid=6595
+            sepc=0x4a3e stval=0xf013000
+usertrap(): unexpected scause 0xf pid=6596
+            sepc=0x4a3e stval=0x10013000
+usertrap(): unexpected scause 0xf pid=6597
+            sepc=0x4a3e stval=0x11013000
+usertrap(): unexpected scause 0xf pid=6598
+            sepc=0x4a3e stval=0x12013000
+usertrap(): unexpected scause 0xf pid=6599
+            sepc=0x4a3e stval=0x13013000
+usertrap(): unexpected scause 0xf pid=6600
+            sepc=0x4a3e stval=0x14013000
+usertrap(): unexpected scause 0xf pid=6601
+            sepc=0x4a3e stval=0x15013000
+usertrap(): unexpected scause 0xf pid=6602
+            sepc=0x4a3e stval=0x16013000
+usertrap(): unexpected scause 0xf pid=6603
+            sepc=0x4a3e stval=0x17013000
+usertrap(): unexpected scause 0xf pid=6604
+            sepc=0x4a3e stval=0x18013000
+usertrap(): unexpected scause 0xf pid=6605
+            sepc=0x4a3e stval=0x19013000
+usertrap(): unexpected scause 0xf pid=6606
+            sepc=0x4a3e stval=0x1a013000
+usertrap(): unexpected scause 0xf pid=6607
+            sepc=0x4a3e stval=0x1b013000
+usertrap(): unexpected scause 0xf pid=6608
+            sepc=0x4a3e stval=0x1c013000
+usertrap(): unexpected scause 0xf pid=6609
+            sepc=0x4a3e stval=0x1d013000
+usertrap(): unexpected scause 0xf pid=6610
+            sepc=0x4a3e stval=0x1e013000
+usertrap(): unexpected scause 0xf pid=6611
+            sepc=0x4a3e stval=0x1f013000
+usertrap(): unexpected scause 0xf pid=6612
+            sepc=0x4a3e stval=0x20013000
+usertrap(): unexpected scause 0xf pid=6613
+            sepc=0x4a3e stval=0x21013000
+usertrap(): unexpected scause 0xf pid=6614
+            sepc=0x4a3e stval=0x22013000
+usertrap(): unexpected scause 0xf pid=6615
+            sepc=0x4a3e stval=0x23013000
+usertrap(): unexpected scause 0xf pid=6616
+            sepc=0x4a3e stval=0x24013000
+usertrap(): unexpected scause 0xf pid=6617
+            sepc=0x4a3e stval=0x25013000
+usertrap(): unexpected scause 0xf pid=6618
+            sepc=0x4a3e stval=0x26013000
+usertrap(): unexpected scause 0xf pid=6619
+            sepc=0x4a3e stval=0x27013000
+usertrap(): unexpected scause 0xf pid=6620
+            sepc=0x4a3e stval=0x28013000
+usertrap(): unexpected scause 0xf pid=6621
+            sepc=0x4a3e stval=0x29013000
+usertrap(): unexpected scause 0xf pid=6622
+            sepc=0x4a3e stval=0x2a013000
+usertrap(): unexpected scause 0xf pid=6623
+            sepc=0x4a3e stval=0x2b013000
+usertrap(): unexpected scause 0xf pid=6624
+            sepc=0x4a3e stval=0x2c013000
+usertrap(): unexpected scause 0xf pid=6625
+            sepc=0x4a3e stval=0x2d013000
+usertrap(): unexpected scause 0xf pid=6626
+            sepc=0x4a3e stval=0x2e013000
+usertrap(): unexpected scause 0xf pid=6627
+            sepc=0x4a3e stval=0x2f013000
+usertrap(): unexpected scause 0xf pid=6628
+            sepc=0x4a3e stval=0x30013000
+usertrap(): unexpected scause 0xf pid=6629
+            sepc=0x4a3e stval=0x31013000
+usertrap(): unexpected scause 0xf pid=6630
+            sepc=0x4a3e stval=0x32013000
+usertrap(): unexpected scause 0xf pid=6631
+            sepc=0x4a3e stval=0x33013000
+usertrap(): unexpected scause 0xf pid=6632
+            sepc=0x4a3e stval=0x34013000
+usertrap(): unexpected scause 0xf pid=6633
+            sepc=0x4a3e stval=0x35013000
+usertrap(): unexpected scause 0xf pid=6634
+            sepc=0x4a3e stval=0x36013000
+usertrap(): unexpected scause 0xf pid=6635
+            sepc=0x4a3e stval=0x37013000
+usertrap(): unexpected scause 0xf pid=6636
+            sepc=0x4a3e stval=0x38013000
+usertrap(): unexpected scause 0xf pid=6637
+            sepc=0x4a3e stval=0x39013000
+usertrap(): unexpected scause 0xf pid=6638
+            sepc=0x4a3e stval=0x3a013000
+usertrap(): unexpected scause 0xf pid=6639
+            sepc=0x4a3e stval=0x3b013000
+usertrap(): unexpected scause 0xf pid=6640
+            sepc=0x4a3e stval=0x3c013000
+usertrap(): unexpected scause 0xf pid=6641
+            sepc=0x4a3e stval=0x3d013000
+usertrap(): unexpected scause 0xf pid=6642
+            sepc=0x4a3e stval=0x3e013000
+usertrap(): unexpected scause 0xf pid=6643
+            sepc=0x4a3e stval=0x3f013000
+OK
+test lazy_copy: OK
+test lazy_copyinstr: OK
+test lazy_sbrk: OK
+test partial_write: OK
+test unlinkcwd: OK
+ALL TESTS PASSED
+$ echo HOST_OK
+HOST_OK
+$
+T16 PASS
+
+=== T12-F3 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=3 holder=4 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=0 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=3 holder=5 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=3 holder=6 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=0 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=3 holder=7 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=0 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=3 holder=8 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=0 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=0 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=3 holder=9 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=1 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=0 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=0 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=1 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=1 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=1 files_cleanup=1
+$ echo HOST_OK
+HOST_OK
+$
+T12-F3 PASS
+
+=== T12-lock ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpulocktest
+=== SCRUM-95 CPU LOCK TEST ===
+LOCK_RESULT: worker=B rounds=100 elapsed=2 ticks
+PASS: worker 5 completed
+LOCK_RESULT: worker=A rounds=100 elapsed=81 ticks
+PASS: worker 4 completed
+=== CPU LOCK TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T12-lock PASS
+
+=== T12-safety ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusafetytest
+=== SCRUM-95 CPU SAFETY TEST ===
+
+[CPU-S01] Short-burst workload
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=50355 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=81050 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=22379 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=62826 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=30378 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=68195 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=27839 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=59093 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=22848 proc=4
+CPU_RESULT: quota=5 burst=1 workers=3 iterations=1500000
+CPU_CASE: PASS
+
+[CPU-S02] Multi-worker shared quota
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6486702 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6486702 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6021934 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6021934 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7798893 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7798893 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7890252 proc=4
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7955367 proc=4
+CPU_RESULT: quota=5 burst=0 workers=3 iterations=599635000
+CPU_CASE: PASS
+
+[CPU-S02] Unlimited CPU reference
+CPU_SAMPLE: id=3 quota=0 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29620354 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59606400 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29815850 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59795391 proc=4
+CPU_SAMPLE: id=3 quota=0 used=28 runtime=28895369 proc=4
+CPU_SAMPLE: id=3 quota=0 used=59 runtime=59816000 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29974996 proc=4
+CPU_SAMPLE: id=3 quota=0 used=0 runtime=95147 proc=4
+CPU_SAMPLE: id=3 quota=0 used=30 runtime=30070048 proc=4
+CPU_RESULT: quota=0 burst=0 workers=3 iterations=4686740000
+CPU_CASE: PASS
+
+=== CPU SAFETY TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T12-safety PASS
+
+=== T12-isolation ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuisotest
+=== CPU CONTAINER ISOLATION TEST ===
+ISOLATION_RESULT: A quota=2 iterations=320490000
+ISOLATION_RESULT: B quota=10 iterations=1909915000
+PASS: higher-quota worker made more progress
+PASS: independent quotas and resource recovery
+=== CPU ISOLATION TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$
+T12-isolation PASS
+
+=== forktest ===
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ forktest
+fork test
+fork test OK
+$ echo HOST_OK
+HOST_OK
+$
+forktest PASS
+
+=== SCRUM-100.4 ===
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch closed
+FDPROBE_SETUP path=/outside.txt fd=3 inode=53 bytes=22
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=-1 fstat=-1 inode=-1 marker_match=0
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=closed status=PASS
+container-run: container 1 destroyed
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$
+SCRUM-100.4 PASS
+
+=== T12 trace 2/20, workers=1, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 1
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 1
+CPU_CONFIG quota=2 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1995395000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2731041
+CPU_PERIOD index=1 runtime=2000930
+CPU_PERIOD index=2 runtime=2002252
+CPU_PERIOD index=3 runtime=2001447
+CPU_PERIOD index=4 runtime=2001285
+CPU_PERIOD index=5 runtime=2001343
+CPU_PERIOD index=6 runtime=2000872
+CPU_PERIOD index=7 runtime=2002828
+CPU_PERIOD index=8 runtime=2002804
+CPU_PERIOD index=9 runtime=2002883
+CPU_PERIOD index=10 runtime=2003543
+CPU_PERIOD index=11 runtime=2003760
+CPU_TRACE quota=2 periods=12 tail=19754
+CPU_RESULT ticks=240 iterations=316030000 ratio_bp=1583 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2797480
+CPU_PERIOD index=1 runtime=2004082
+CPU_PERIOD index=2 runtime=2004956
+CPU_PERIOD index=3 runtime=2002972
+CPU_PERIOD index=4 runtime=2002531
+CPU_PERIOD index=5 runtime=2004675
+CPU_PERIOD index=6 runtime=2002181
+CPU_PERIOD index=7 runtime=2006285
+CPU_PERIOD index=8 runtime=2003381
+CPU_PERIOD index=9 runtime=2002746
+CPU_PERIOD index=10 runtime=2002813
+CPU_PERIOD index=11 runtime=2004470
+CPU_TRACE quota=2 periods=12 tail=17580
+CPU_RESULT ticks=240 iterations=338270000 ratio_bp=1695 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2840475
+CPU_PERIOD index=1 runtime=2004754
+CPU_PERIOD index=2 runtime=2004451
+CPU_PERIOD index=3 runtime=2006621
+CPU_PERIOD index=4 runtime=2002985
+CPU_PERIOD index=5 runtime=2002671
+CPU_PERIOD index=6 runtime=2003942
+CPU_PERIOD index=7 runtime=2003561
+CPU_PERIOD index=8 runtime=2023817
+CPU_PERIOD index=9 runtime=2002124
+CPU_PERIOD index=10 runtime=2002727
+CPU_PERIOD index=11 runtime=2002237
+CPU_TRACE quota=2 periods=12 tail=17561
+CPU_RESULT ticks=240 iterations=438815000 ratio_bp=2199 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=2811313
+CPU_PERIOD index=1 runtime=2006647
+CPU_PERIOD index=2 runtime=2006615
+CPU_PERIOD index=3 runtime=2003187
+CPU_PERIOD index=4 runtime=2004226
+CPU_PERIOD index=5 runtime=2002801
+CPU_PERIOD index=6 runtime=2002354
+CPU_PERIOD index=7 runtime=2003623
+CPU_PERIOD index=8 runtime=2003741
+CPU_PERIOD index=9 runtime=2004076
+CPU_PERIOD index=10 runtime=2003715
+CPU_PERIOD index=11 runtime=2001983
+CPU_TRACE quota=2 periods=12 tail=17004
+CPU_RESULT ticks=240 iterations=435370000 ratio_bp=2181 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=2858916
+CPU_PERIOD index=1 runtime=2005027
+CPU_PERIOD index=2 runtime=2003557
+CPU_PERIOD index=3 runtime=2002970
+CPU_PERIOD index=4 runtime=2003754
+CPU_PERIOD index=5 runtime=2005310
+CPU_PERIOD index=6 runtime=2003922
+CPU_PERIOD index=7 runtime=2005356
+CPU_PERIOD index=8 runtime=2005653
+CPU_PERIOD index=9 runtime=2005089
+CPU_PERIOD index=10 runtime=2003082
+CPU_PERIOD index=11 runtime=2003475
+CPU_TRACE quota=2 periods=12 tail=11287
+CPU_RESULT ticks=240 iterations=454445000 ratio_bp=2277 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=24774742 peak=731041 ratio=15.83%
+  Overshoot by period (index 0 onward): 731041 930 2252 1447 1285 1343 872 2828 2804 2883 3543 3760; final partial period: 0
+Trial 2 PASS: runtime=24856152 peak=797480 ratio=16.95%
+  Overshoot by period (index 0 onward): 797480 4082 4956 2972 2531 4675 2181 6285 3381 2746 2813 4470; final partial period: 0
+Trial 3 PASS: runtime=24917926 peak=840475 ratio=21.99%
+  Overshoot by period (index 0 onward): 840475 4754 4451 6621 2985 2671 3942 3561 23817 2124 2727 2237; final partial period: 0
+Trial 4 PASS: runtime=24871285 peak=811313 ratio=21.81%
+  Overshoot by period (index 0 onward): 811313 6647 6615 3187 4226 2801 2354 3623 3741 4076 3715 1983; final partial period: 0
+Trial 5 PASS: runtime=24917398 peak=858916 ratio=22.77%
+  Overshoot by period (index 0 onward): 858916 5027 3557 2970 3754 5310 3922 5356 5653 5089 3082 3475; final partial period: 0
+
+=== T12 trace 2/20, workers=2, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 2
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=3906455000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=3457790
+CPU_PERIOD index=1 runtime=3001200
+CPU_PERIOD index=2 runtime=3002023
+CPU_PERIOD index=3 runtime=3003100
+CPU_PERIOD index=4 runtime=3003721
+CPU_PERIOD index=5 runtime=3002716
+CPU_PERIOD index=6 runtime=3002840
+CPU_PERIOD index=7 runtime=3004055
+CPU_PERIOD index=8 runtime=3002229
+CPU_PERIOD index=9 runtime=3003877
+CPU_PERIOD index=10 runtime=3004356
+CPU_PERIOD index=11 runtime=3006050
+CPU_TRACE quota=2 periods=12 tail=23692
+CPU_RESULT ticks=240 iterations=484360000 ratio_bp=1239 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=3800232
+CPU_PERIOD index=1 runtime=3001741
+CPU_PERIOD index=2 runtime=3004087
+CPU_PERIOD index=3 runtime=3001890
+CPU_PERIOD index=4 runtime=3002547
+CPU_PERIOD index=5 runtime=3002745
+CPU_PERIOD index=6 runtime=3003310
+CPU_PERIOD index=7 runtime=3006672
+CPU_PERIOD index=8 runtime=3003492
+CPU_PERIOD index=9 runtime=3003515
+CPU_PERIOD index=10 runtime=3004403
+CPU_PERIOD index=11 runtime=3006251
+CPU_TRACE quota=2 periods=12 tail=19378
+CPU_RESULT ticks=240 iterations=573545000 ratio_bp=1468 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3836925
+CPU_PERIOD index=1 runtime=3005324
+CPU_PERIOD index=2 runtime=3005048
+CPU_PERIOD index=3 runtime=3006536
+CPU_PERIOD index=4 runtime=3008842
+CPU_PERIOD index=5 runtime=3003479
+CPU_PERIOD index=6 runtime=3003760
+CPU_PERIOD index=7 runtime=3003679
+CPU_PERIOD index=8 runtime=2002419
+CPU_PERIOD index=9 runtime=3002127
+CPU_PERIOD index=10 runtime=2004963
+CPU_PERIOD index=11 runtime=2003810
+CPU_TRACE quota=2 periods=12 tail=21644
+CPU_RESULT ticks=240 iterations=613460000 ratio_bp=1570 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3805724
+CPU_PERIOD index=1 runtime=3005054
+CPU_PERIOD index=2 runtime=3005451
+CPU_PERIOD index=3 runtime=3007419
+CPU_PERIOD index=4 runtime=3001880
+CPU_PERIOD index=5 runtime=3004311
+CPU_PERIOD index=6 runtime=3002528
+CPU_PERIOD index=7 runtime=2001974
+CPU_PERIOD index=8 runtime=2002551
+CPU_PERIOD index=9 runtime=3016149
+CPU_PERIOD index=10 runtime=3005012
+CPU_PERIOD index=11 runtime=2003223
+CPU_TRACE quota=2 periods=12 tail=37520
+CPU_RESULT ticks=240 iterations=567160000 ratio_bp=1451 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3844818
+CPU_PERIOD index=1 runtime=3001723
+CPU_PERIOD index=2 runtime=3003445
+CPU_PERIOD index=3 runtime=3005687
+CPU_PERIOD index=4 runtime=3004568
+CPU_PERIOD index=5 runtime=2005986
+CPU_PERIOD index=6 runtime=2003989
+CPU_PERIOD index=7 runtime=3006118
+CPU_PERIOD index=8 runtime=2003230
+CPU_PERIOD index=9 runtime=2004156
+CPU_PERIOD index=10 runtime=3006045
+CPU_PERIOD index=11 runtime=2004687
+CPU_TRACE quota=2 periods=12 tail=32155
+CPU_RESULT ticks=240 iterations=576915000 ratio_bp=1476 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=36517649 peak=1457790 ratio=12.39%
+  Overshoot by period (index 0 onward): 1457790 1001200 1002023 1003100 1003721 1002716 1002840 1004055 1002229 1003877 1004356 1006050; final partial period: 0
+Trial 2 PASS: runtime=36860263 peak=1800232 ratio=14.68%
+  Overshoot by period (index 0 onward): 1800232 1001741 1004087 1001890 1002547 1002745 1003310 1006672 1003492 1003515 1004403 1006251; final partial period: 0
+Trial 3 PASS: runtime=33908556 peak=1836925 ratio=15.70%
+  Overshoot by period (index 0 onward): 1836925 1005324 1005048 1006536 1008842 1003479 1003760 1003679 2419 1002127 4963 3810; final partial period: 0
+Trial 4 PASS: runtime=33898796 peak=1805724 ratio=14.51%
+  Overshoot by period (index 0 onward): 1805724 1005054 1005451 1007419 1001880 1004311 1002528 1974 2551 1016149 1005012 3223; final partial period: 0
+Trial 5 PASS: runtime=31926607 peak=1844818 ratio=14.76%
+  Overshoot by period (index 0 onward): 1844818 1001723 1003445 1005687 1004568 5986 3989 1006118 3230 4156 1006045 4687; final partial period: 0
+
+=== T12 trace 2/20, workers=3, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 2 3
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 2 3
+CPU_CONFIG quota=2 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=5907265000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=4714908
+CPU_PERIOD index=1 runtime=4002836
+CPU_PERIOD index=2 runtime=4009931
+CPU_PERIOD index=3 runtime=4003962
+CPU_PERIOD index=4 runtime=4003868
+CPU_PERIOD index=5 runtime=4004254
+CPU_PERIOD index=6 runtime=4005228
+CPU_PERIOD index=7 runtime=4013734
+CPU_PERIOD index=8 runtime=4005887
+CPU_PERIOD index=9 runtime=4004271
+CPU_PERIOD index=10 runtime=4005472
+CPU_PERIOD index=11 runtime=4005987
+CPU_TRACE quota=2 periods=12 tail=43138
+CPU_RESULT ticks=240 iterations=508040000 ratio_bp=860 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=4992663
+CPU_PERIOD index=1 runtime=4003831
+CPU_PERIOD index=2 runtime=4003560
+CPU_PERIOD index=3 runtime=4002663
+CPU_PERIOD index=4 runtime=4004534
+CPU_PERIOD index=5 runtime=4011806
+CPU_PERIOD index=6 runtime=3002627
+CPU_PERIOD index=7 runtime=4003039
+CPU_PERIOD index=8 runtime=4004748
+CPU_PERIOD index=9 runtime=4005320
+CPU_PERIOD index=10 runtime=3005547
+CPU_PERIOD index=11 runtime=3004740
+CPU_TRACE quota=2 periods=12 tail=51728
+CPU_RESULT ticks=240 iterations=586805000 ratio_bp=993 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3735560
+CPU_PERIOD index=1 runtime=3004973
+CPU_PERIOD index=2 runtime=3004798
+CPU_PERIOD index=3 runtime=3004623
+CPU_PERIOD index=4 runtime=4004941
+CPU_PERIOD index=5 runtime=4007137
+CPU_PERIOD index=6 runtime=3008809
+CPU_PERIOD index=7 runtime=3005016
+CPU_PERIOD index=8 runtime=3007695
+CPU_PERIOD index=9 runtime=3006154
+CPU_PERIOD index=10 runtime=3000774
+CPU_PERIOD index=11 runtime=4998547
+CPU_TRACE quota=2 periods=12 tail=47103
+CPU_RESULT ticks=240 iterations=611185000 ratio_bp=1034 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3742328
+CPU_PERIOD index=1 runtime=3006385
+CPU_PERIOD index=2 runtime=3000769
+CPU_PERIOD index=3 runtime=3005000
+CPU_PERIOD index=4 runtime=4004722
+CPU_PERIOD index=5 runtime=3003234
+CPU_PERIOD index=6 runtime=4006403
+CPU_PERIOD index=7 runtime=3008562
+CPU_PERIOD index=8 runtime=3010893
+CPU_PERIOD index=9 runtime=3044786
+CPU_PERIOD index=10 runtime=3007319
+CPU_PERIOD index=11 runtime=3007678
+CPU_TRACE quota=2 periods=12 tail=62532
+CPU_RESULT ticks=240 iterations=549345000 ratio_bp=929 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3795166
+CPU_PERIOD index=1 runtime=3002204
+CPU_PERIOD index=2 runtime=3003549
+CPU_PERIOD index=3 runtime=3003532
+CPU_PERIOD index=4 runtime=4003829
+CPU_PERIOD index=5 runtime=3004219
+CPU_PERIOD index=6 runtime=4006080
+CPU_PERIOD index=7 runtime=3005204
+CPU_PERIOD index=8 runtime=3004549
+CPU_PERIOD index=9 runtime=4008793
+CPU_PERIOD index=10 runtime=4009295
+CPU_PERIOD index=11 runtime=3004414
+CPU_TRACE quota=2 periods=12 tail=65457
+CPU_RESULT ticks=240 iterations=624720000 ratio_bp=1057 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=48823476 peak=2714908 ratio=8.60%
+  Overshoot by period (index 0 onward): 2714908 2002836 2009931 2003962 2003868 2004254 2005228 2013734 2005887 2004271 2005472 2005987; final partial period: 0
+Trial 2 PASS: runtime=46096806 peak=2992663 ratio=9.93%
+  Overshoot by period (index 0 onward): 2992663 2003831 2003560 2002663 2004534 2011806 1002627 2003039 2004748 2005320 1005547 1004740; final partial period: 0
+Trial 3 PASS: runtime=40836130 peak=2998547 ratio=10.34%
+  Overshoot by period (index 0 onward): 1735560 1004973 1004798 1004623 2004941 2007137 1008809 1005016 1007695 1006154 1000774 2998547; final partial period: 0
+Trial 4 PASS: runtime=38910611 peak=2006403 ratio=9.29%
+  Overshoot by period (index 0 onward): 1742328 1006385 1000769 1005000 2004722 1003234 2006403 1008562 1010893 1044786 1007319 1007678; final partial period: 0
+Trial 5 PASS: runtime=40916291 peak=2009295 ratio=10.57%
+  Overshoot by period (index 0 onward): 1795166 1002204 1003549 1003532 2003829 1004219 2006080 1005204 1004549 2008793 2009295 1004414; final partial period: 0
+
+=== T12 trace 5/20, workers=1, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 1
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 5 1
+CPU_CONFIG quota=5 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=2126495000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=5744250
+CPU_PERIOD index=1 runtime=5005207
+CPU_PERIOD index=2 runtime=5005829
+CPU_PERIOD index=3 runtime=5004562
+CPU_PERIOD index=4 runtime=5006424
+CPU_PERIOD index=5 runtime=5005690
+CPU_PERIOD index=6 runtime=5004994
+CPU_PERIOD index=7 runtime=5010807
+CPU_PERIOD index=8 runtime=5005021
+CPU_PERIOD index=9 runtime=5006135
+CPU_PERIOD index=10 runtime=5005243
+CPU_TRACE quota=5 periods=11 tail=2025105
+CPU_RESULT ticks=222 iterations=802950000 ratio_bp=3775 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=5731089
+CPU_PERIOD index=1 runtime=5005869
+CPU_PERIOD index=2 runtime=5006489
+CPU_PERIOD index=3 runtime=5007903
+CPU_PERIOD index=4 runtime=5005202
+CPU_PERIOD index=5 runtime=5006054
+CPU_PERIOD index=6 runtime=5005358
+CPU_PERIOD index=7 runtime=5009010
+CPU_PERIOD index=8 runtime=5006764
+CPU_PERIOD index=9 runtime=5003074
+CPU_PERIOD index=10 runtime=5004460
+CPU_TRACE quota=5 periods=11 tail=2014342
+CPU_RESULT ticks=222 iterations=929370000 ratio_bp=4370 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=5778222
+CPU_PERIOD index=1 runtime=5006802
+CPU_PERIOD index=2 runtime=5009077
+CPU_PERIOD index=3 runtime=5009032
+CPU_PERIOD index=4 runtime=5011860
+CPU_PERIOD index=5 runtime=5010648
+CPU_PERIOD index=6 runtime=5004697
+CPU_PERIOD index=7 runtime=5004134
+CPU_PERIOD index=8 runtime=5006208
+CPU_PERIOD index=9 runtime=5005850
+CPU_PERIOD index=10 runtime=5016433
+CPU_TRACE quota=5 periods=11 tail=2188696
+CPU_RESULT ticks=222 iterations=1050940000 ratio_bp=4942 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=5604349
+CPU_PERIOD index=1 runtime=5007406
+CPU_PERIOD index=2 runtime=5007472
+CPU_PERIOD index=3 runtime=5009172
+CPU_PERIOD index=4 runtime=5007406
+CPU_PERIOD index=5 runtime=5007502
+CPU_PERIOD index=6 runtime=5004147
+CPU_PERIOD index=7 runtime=5002752
+CPU_PERIOD index=8 runtime=5005494
+CPU_PERIOD index=9 runtime=5009020
+CPU_PERIOD index=10 runtime=5007337
+CPU_TRACE quota=5 periods=11 tail=2145130
+CPU_RESULT ticks=222 iterations=1052535000 ratio_bp=4949 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=5726765
+CPU_PERIOD index=1 runtime=5006972
+CPU_PERIOD index=2 runtime=5010933
+CPU_PERIOD index=3 runtime=5009543
+CPU_PERIOD index=4 runtime=5006024
+CPU_PERIOD index=5 runtime=5004364
+CPU_PERIOD index=6 runtime=5008108
+CPU_PERIOD index=7 runtime=5008551
+CPU_PERIOD index=8 runtime=5006657
+CPU_PERIOD index=9 runtime=5010500
+CPU_PERIOD index=10 runtime=5006324
+CPU_TRACE quota=5 periods=11 tail=2165230
+CPU_RESULT ticks=222 iterations=1118200000 ratio_bp=5258 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=57829267 peak=744250 ratio=37.75%
+  Overshoot by period (index 0 onward): 744250 5207 5829 4562 6424 5690 4994 10807 5021 6135 5243; final partial period: 0
+Trial 2 PASS: runtime=57805614 peak=731089 ratio=43.70%
+  Overshoot by period (index 0 onward): 731089 5869 6489 7903 5202 6054 5358 9010 6764 3074 4460; final partial period: 0
+Trial 3 PASS: runtime=58051659 peak=778222 ratio=49.42%
+  Overshoot by period (index 0 onward): 778222 6802 9077 9032 11860 10648 4697 4134 6208 5850 16433; final partial period: 0
+Trial 4 PASS: runtime=57817187 peak=604349 ratio=49.49%
+  Overshoot by period (index 0 onward): 604349 7406 7472 9172 7406 7502 4147 2752 5494 9020 7337; final partial period: 0
+Trial 5 PASS: runtime=57969971 peak=726765 ratio=52.58%
+  Overshoot by period (index 0 onward): 726765 6972 10933 9543 6024 4364 8108 8551 6657 10500 6324; final partial period: 0
+
+=== T12 trace 5/20, workers=2, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 2
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 5 2
+CPU_CONFIG quota=5 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=5972235000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6730333
+CPU_PERIOD index=1 runtime=6046489
+CPU_PERIOD index=2 runtime=6009132
+CPU_PERIOD index=3 runtime=6024916
+CPU_PERIOD index=4 runtime=6046242
+CPU_PERIOD index=5 runtime=6005277
+CPU_PERIOD index=6 runtime=6011285
+CPU_PERIOD index=7 runtime=6009822
+CPU_PERIOD index=8 runtime=6009269
+CPU_PERIOD index=9 runtime=6009380
+CPU_PERIOD index=10 runtime=6009076
+CPU_TRACE quota=5 periods=11 tail=4033462
+CPU_RESULT ticks=222 iterations=824945000 ratio_bp=1381 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=6842491
+CPU_PERIOD index=1 runtime=6010209
+CPU_PERIOD index=2 runtime=6008960
+CPU_PERIOD index=3 runtime=6010378
+CPU_PERIOD index=4 runtime=6011504
+CPU_PERIOD index=5 runtime=6015152
+CPU_PERIOD index=6 runtime=6010369
+CPU_PERIOD index=7 runtime=6009480
+CPU_PERIOD index=8 runtime=6014610
+CPU_PERIOD index=9 runtime=6013944
+CPU_PERIOD index=10 runtime=6014858
+CPU_TRACE quota=5 periods=11 tail=4031578
+CPU_RESULT ticks=222 iterations=1137055000 ratio_bp=1903 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=6819969
+CPU_PERIOD index=1 runtime=6013393
+CPU_PERIOD index=2 runtime=6013890
+CPU_PERIOD index=3 runtime=6009229
+CPU_PERIOD index=4 runtime=6014558
+CPU_PERIOD index=5 runtime=6010862
+CPU_PERIOD index=6 runtime=6008868
+CPU_PERIOD index=7 runtime=6016348
+CPU_PERIOD index=8 runtime=6008156
+CPU_PERIOD index=9 runtime=6008167
+CPU_PERIOD index=10 runtime=6013226
+CPU_TRACE quota=5 periods=11 tail=4039962
+CPU_RESULT ticks=222 iterations=1204710000 ratio_bp=2017 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=6833470
+CPU_PERIOD index=1 runtime=6012544
+CPU_PERIOD index=2 runtime=6009275
+CPU_PERIOD index=3 runtime=6011337
+CPU_PERIOD index=4 runtime=6008850
+CPU_PERIOD index=5 runtime=6013410
+CPU_PERIOD index=6 runtime=6009088
+CPU_PERIOD index=7 runtime=6007400
+CPU_PERIOD index=8 runtime=6014471
+CPU_PERIOD index=9 runtime=6013273
+CPU_PERIOD index=10 runtime=6013528
+CPU_TRACE quota=5 periods=11 tail=4037547
+CPU_RESULT ticks=222 iterations=1185320000 ratio_bp=1984 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6849216
+CPU_PERIOD index=1 runtime=6009106
+CPU_PERIOD index=2 runtime=6008308
+CPU_PERIOD index=3 runtime=6012046
+CPU_PERIOD index=4 runtime=6014605
+CPU_PERIOD index=5 runtime=6010066
+CPU_PERIOD index=6 runtime=6013963
+CPU_PERIOD index=7 runtime=6010671
+CPU_PERIOD index=8 runtime=6009277
+CPU_PERIOD index=9 runtime=6014329
+CPU_PERIOD index=10 runtime=6012816
+CPU_TRACE quota=5 periods=11 tail=4034521
+CPU_RESULT ticks=222 iterations=1197200000 ratio_bp=2004 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=70944683 peak=1730333 ratio=13.81%
+  Overshoot by period (index 0 onward): 1730333 1046489 1009132 1024916 1046242 1005277 1011285 1009822 1009269 1009380 1009076; final partial period: 0
+Trial 2 PASS: runtime=70993533 peak=1842491 ratio=19.03%
+  Overshoot by period (index 0 onward): 1842491 1010209 1008960 1010378 1011504 1015152 1010369 1009480 1014610 1013944 1014858; final partial period: 0
+Trial 3 PASS: runtime=70976628 peak=1819969 ratio=20.17%
+  Overshoot by period (index 0 onward): 1819969 1013393 1013890 1009229 1014558 1010862 1008868 1016348 1008156 1008167 1013226; final partial period: 0
+Trial 4 PASS: runtime=70984193 peak=1833470 ratio=19.84%
+  Overshoot by period (index 0 onward): 1833470 1012544 1009275 1011337 1008850 1013410 1009088 1007400 1014471 1013273 1013528; final partial period: 0
+Trial 5 PASS: runtime=70998924 peak=1849216 ratio=20.04%
+  Overshoot by period (index 0 onward): 1849216 1009106 1008308 1012046 1014605 1010066 1013963 1010671 1009277 1014329 1012816; final partial period: 0
+
+=== T12 trace 5/20, workers=3, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 5 3
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 5 3
+CPU_CONFIG quota=5 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=6881030000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6699454
+CPU_PERIOD index=1 runtime=6009174
+CPU_PERIOD index=2 runtime=6009611
+CPU_PERIOD index=3 runtime=6006946
+CPU_PERIOD index=4 runtime=6005663
+CPU_PERIOD index=5 runtime=6008997
+CPU_PERIOD index=6 runtime=6007590
+CPU_PERIOD index=7 runtime=6011144
+CPU_PERIOD index=8 runtime=6010741
+CPU_PERIOD index=9 runtime=6013093
+CPU_PERIOD index=10 runtime=6006847
+CPU_PERIOD index=11 runtime=6016272
+CPU_TRACE quota=5 periods=12 tail=44077
+CPU_RESULT ticks=240 iterations=1111085000 ratio_bp=1614 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=7841723
+CPU_PERIOD index=1 runtime=6005373
+CPU_PERIOD index=2 runtime=6010246
+CPU_PERIOD index=3 runtime=7013190
+CPU_PERIOD index=4 runtime=6019413
+CPU_PERIOD index=5 runtime=6010109
+CPU_PERIOD index=6 runtime=6003750
+CPU_PERIOD index=7 runtime=7011762
+CPU_PERIOD index=8 runtime=6004238
+CPU_PERIOD index=9 runtime=6005305
+CPU_PERIOD index=10 runtime=6011513
+CPU_PERIOD index=11 runtime=6010358
+CPU_TRACE quota=5 periods=12 tail=39339
+CPU_RESULT ticks=240 iterations=1273885000 ratio_bp=1851 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=6844199
+CPU_PERIOD index=1 runtime=6009041
+CPU_PERIOD index=2 runtime=7010077
+CPU_PERIOD index=3 runtime=6008330
+CPU_PERIOD index=4 runtime=7007659
+CPU_PERIOD index=5 runtime=8001321
+CPU_PERIOD index=6 runtime=6006423
+CPU_PERIOD index=7 runtime=6008989
+CPU_PERIOD index=8 runtime=6002213
+CPU_PERIOD index=9 runtime=6004061
+CPU_PERIOD index=10 runtime=6007836
+CPU_PERIOD index=11 runtime=6021113
+CPU_TRACE quota=5 periods=12 tail=60550
+CPU_RESULT ticks=240 iterations=1213060000 ratio_bp=1762 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=7792081
+CPU_PERIOD index=1 runtime=6009825
+CPU_PERIOD index=2 runtime=6013315
+CPU_PERIOD index=3 runtime=6011869
+CPU_PERIOD index=4 runtime=6007821
+CPU_PERIOD index=5 runtime=6009748
+CPU_PERIOD index=6 runtime=6004350
+CPU_PERIOD index=7 runtime=7008937
+CPU_PERIOD index=8 runtime=6007486
+CPU_PERIOD index=9 runtime=6007724
+CPU_PERIOD index=10 runtime=7012177
+CPU_PERIOD index=11 runtime=6006056
+CPU_TRACE quota=5 periods=12 tail=51215
+CPU_RESULT ticks=240 iterations=1201885000 ratio_bp=1746 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6750909
+CPU_PERIOD index=1 runtime=6011343
+CPU_PERIOD index=2 runtime=7009822
+CPU_PERIOD index=3 runtime=6009578
+CPU_PERIOD index=4 runtime=7006608
+CPU_PERIOD index=5 runtime=6007130
+CPU_PERIOD index=6 runtime=6006046
+CPU_PERIOD index=7 runtime=6008726
+CPU_PERIOD index=8 runtime=6010101
+CPU_PERIOD index=9 runtime=6008432
+CPU_PERIOD index=10 runtime=7011965
+CPU_PERIOD index=11 runtime=6007572
+CPU_TRACE quota=5 periods=12 tail=56294
+CPU_RESULT ticks=240 iterations=937500000 ratio_bp=1362 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=72849609 peak=1699454 ratio=16.14%
+  Overshoot by period (index 0 onward): 1699454 1009174 1009611 1006946 1005663 1008997 1007590 1011144 1010741 1013093 1006847 1016272; final partial period: 0
+Trial 2 PASS: runtime=75986319 peak=2841723 ratio=18.51%
+  Overshoot by period (index 0 onward): 2841723 1005373 1010246 2013190 1019413 1010109 1003750 2011762 1004238 1005305 1011513 1010358; final partial period: 0
+Trial 3 PASS: runtime=76991812 peak=3001321 ratio=17.62%
+  Overshoot by period (index 0 onward): 1844199 1009041 2010077 1008330 2007659 3001321 1006423 1008989 1002213 1004061 1007836 1021113; final partial period: 0
+Trial 4 PASS: runtime=75942604 peak=2792081 ratio=17.46%
+  Overshoot by period (index 0 onward): 2792081 1009825 1013315 1011869 1007821 1009748 1004350 2008937 1007486 1007724 2012177 1006056; final partial period: 0
+Trial 5 PASS: runtime=75904526 peak=2011965 ratio=13.62%
+  Overshoot by period (index 0 onward): 1750909 1011343 2009822 1009578 2006608 1007130 1006046 1008726 1010101 1008432 2011965 1007572; final partial period: 0
+
+=== T12 trace 10/20, workers=1, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 1
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 10 1
+CPU_CONFIG quota=10 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=2476300000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=10820337
+CPU_PERIOD index=1 runtime=10011975
+CPU_PERIOD index=2 runtime=10011739
+CPU_PERIOD index=3 runtime=10013268
+CPU_PERIOD index=4 runtime=10014577
+CPU_PERIOD index=5 runtime=10013844
+CPU_PERIOD index=6 runtime=10013945
+CPU_PERIOD index=7 runtime=10015656
+CPU_PERIOD index=8 runtime=10016754
+CPU_PERIOD index=9 runtime=10016095
+CPU_PERIOD index=10 runtime=10014433
+CPU_TRACE quota=10 periods=11 tail=2017105
+CPU_RESULT ticks=222 iterations=1923680000 ratio_bp=7768 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=10842869
+CPU_PERIOD index=1 runtime=10012751
+CPU_PERIOD index=2 runtime=10015548
+CPU_PERIOD index=3 runtime=10014500
+CPU_PERIOD index=4 runtime=10014534
+CPU_PERIOD index=5 runtime=10011769
+CPU_PERIOD index=6 runtime=10016041
+CPU_PERIOD index=7 runtime=10019721
+CPU_PERIOD index=8 runtime=10022455
+CPU_PERIOD index=9 runtime=10015175
+CPU_PERIOD index=10 runtime=10014559
+CPU_TRACE quota=10 periods=11 tail=2022768
+CPU_RESULT ticks=222 iterations=2025365000 ratio_bp=8178 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10853415
+CPU_PERIOD index=1 runtime=10016338
+CPU_PERIOD index=2 runtime=10012791
+CPU_PERIOD index=3 runtime=10014754
+CPU_PERIOD index=4 runtime=10012251
+CPU_PERIOD index=5 runtime=10018498
+CPU_PERIOD index=6 runtime=10015783
+CPU_PERIOD index=7 runtime=10011430
+CPU_PERIOD index=8 runtime=10012443
+CPU_PERIOD index=9 runtime=10014438
+CPU_PERIOD index=10 runtime=10014621
+CPU_TRACE quota=10 periods=11 tail=2013812
+CPU_RESULT ticks=222 iterations=1994875000 ratio_bp=8055 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10817579
+CPU_PERIOD index=1 runtime=10012543
+CPU_PERIOD index=2 runtime=10013682
+CPU_PERIOD index=3 runtime=10015182
+CPU_PERIOD index=4 runtime=10014520
+CPU_PERIOD index=5 runtime=10014121
+CPU_PERIOD index=6 runtime=10014914
+CPU_PERIOD index=7 runtime=10017527
+CPU_PERIOD index=8 runtime=10015408
+CPU_PERIOD index=9 runtime=10018909
+CPU_PERIOD index=10 runtime=10014360
+CPU_TRACE quota=10 periods=11 tail=2023555
+CPU_RESULT ticks=222 iterations=2082705000 ratio_bp=8410 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=10858152
+CPU_PERIOD index=1 runtime=10021359
+CPU_PERIOD index=2 runtime=10017103
+CPU_PERIOD index=3 runtime=10017211
+CPU_PERIOD index=4 runtime=10017130
+CPU_PERIOD index=5 runtime=10017202
+CPU_PERIOD index=6 runtime=10019449
+CPU_PERIOD index=7 runtime=10035526
+CPU_PERIOD index=8 runtime=10016110
+CPU_PERIOD index=9 runtime=10015735
+CPU_PERIOD index=10 runtime=10014791
+CPU_TRACE quota=10 periods=11 tail=2025315
+CPU_RESULT ticks=222 iterations=1836420000 ratio_bp=7415 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=112979728 peak=820337 ratio=77.68%
+  Overshoot by period (index 0 onward): 820337 11975 11739 13268 14577 13844 13945 15656 16754 16095 14433; final partial period: 0
+Trial 2 PASS: runtime=113022690 peak=842869 ratio=81.78%
+  Overshoot by period (index 0 onward): 842869 12751 15548 14500 14534 11769 16041 19721 22455 15175 14559; final partial period: 0
+Trial 3 PASS: runtime=113010574 peak=853415 ratio=80.55%
+  Overshoot by period (index 0 onward): 853415 16338 12791 14754 12251 18498 15783 11430 12443 14438 14621; final partial period: 0
+Trial 4 PASS: runtime=112992300 peak=817579 ratio=84.10%
+  Overshoot by period (index 0 onward): 817579 12543 13682 15182 14520 14121 14914 17527 15408 18909 14360; final partial period: 0
+Trial 5 PASS: runtime=113075083 peak=858152 ratio=74.15%
+  Overshoot by period (index 0 onward): 858152 21359 17103 17211 17130 17202 19449 35526 16110 15735 14791; final partial period: 0
+
+=== T12 trace 10/20, workers=2, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 2
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 10 2
+CPU_CONFIG quota=10 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=4582440000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=10628768
+CPU_PERIOD index=1 runtime=10011339
+CPU_PERIOD index=2 runtime=11015288
+CPU_PERIOD index=3 runtime=10014214
+CPU_PERIOD index=4 runtime=10009850
+CPU_PERIOD index=5 runtime=10012687
+CPU_PERIOD index=6 runtime=11014485
+CPU_PERIOD index=7 runtime=11017576
+CPU_PERIOD index=8 runtime=11018956
+CPU_PERIOD index=9 runtime=11020924
+CPU_PERIOD index=10 runtime=11014864
+CPU_TRACE quota=10 periods=11 tail=4501897
+CPU_RESULT ticks=222 iterations=1964550000 ratio_bp=4287 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=10602176
+CPU_PERIOD index=1 runtime=10013741
+CPU_PERIOD index=2 runtime=10011241
+CPU_PERIOD index=3 runtime=10013942
+CPU_PERIOD index=4 runtime=10020740
+CPU_PERIOD index=5 runtime=11024097
+CPU_PERIOD index=6 runtime=11024544
+CPU_PERIOD index=7 runtime=11020357
+CPU_PERIOD index=8 runtime=11022412
+CPU_PERIOD index=9 runtime=11015814
+CPU_PERIOD index=10 runtime=11018250
+CPU_TRACE quota=10 periods=11 tail=4558975
+CPU_RESULT ticks=222 iterations=2046270000 ratio_bp=4465 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10586336
+CPU_PERIOD index=1 runtime=10010882
+CPU_PERIOD index=2 runtime=10013907
+CPU_PERIOD index=3 runtime=11015186
+CPU_PERIOD index=4 runtime=10010301
+CPU_PERIOD index=5 runtime=11018092
+CPU_PERIOD index=6 runtime=11017493
+CPU_PERIOD index=7 runtime=11017844
+CPU_PERIOD index=8 runtime=11013495
+CPU_PERIOD index=9 runtime=11010627
+CPU_PERIOD index=10 runtime=11017892
+CPU_TRACE quota=10 periods=11 tail=3370025
+CPU_RESULT ticks=222 iterations=2000795000 ratio_bp=4366 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=11844748
+CPU_PERIOD index=1 runtime=11016985
+CPU_PERIOD index=2 runtime=10012678
+CPU_PERIOD index=3 runtime=11011562
+CPU_PERIOD index=4 runtime=11018578
+CPU_PERIOD index=5 runtime=11017186
+CPU_PERIOD index=6 runtime=11019760
+CPU_PERIOD index=7 runtime=11016224
+CPU_PERIOD index=8 runtime=11021498
+CPU_PERIOD index=9 runtime=11016876
+CPU_PERIOD index=10 runtime=11016178
+CPU_TRACE quota=10 periods=11 tail=3483672
+CPU_RESULT ticks=222 iterations=2162470000 ratio_bp=4719 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=11868905
+CPU_PERIOD index=1 runtime=11019033
+CPU_PERIOD index=2 runtime=10015771
+CPU_PERIOD index=3 runtime=11011733
+CPU_PERIOD index=4 runtime=11017234
+CPU_PERIOD index=5 runtime=11018288
+CPU_PERIOD index=6 runtime=11021160
+CPU_PERIOD index=7 runtime=11014543
+CPU_PERIOD index=8 runtime=11014652
+CPU_PERIOD index=9 runtime=11014674
+CPU_PERIOD index=10 runtime=11012834
+CPU_TRACE quota=10 periods=11 tail=3667523
+CPU_RESULT ticks=222 iterations=1958090000 ratio_bp=4273 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=121280848 peak=1020924 ratio=42.87%
+  Overshoot by period (index 0 onward): 628768 11339 1015288 14214 9850 12687 1014485 1017576 1018956 1020924 1014864; final partial period: 0
+Trial 2 PASS: runtime=121346289 peak=1024544 ratio=44.65%
+  Overshoot by period (index 0 onward): 602176 13741 11241 13942 20740 1024097 1024544 1020357 1022412 1015814 1018250; final partial period: 0
+Trial 3 PASS: runtime=121102080 peak=1018092 ratio=43.66%
+  Overshoot by period (index 0 onward): 586336 10882 13907 1015186 10301 1018092 1017493 1017844 1013495 1010627 1017892; final partial period: 0
+Trial 4 PASS: runtime=124495945 peak=1844748 ratio=47.19%
+  Overshoot by period (index 0 onward): 1844748 1016985 12678 1011562 1018578 1017186 1019760 1016224 1021498 1016876 1016178; final partial period: 0
+Trial 5 PASS: runtime=124696350 peak=1868905 ratio=42.73%
+  Overshoot by period (index 0 onward): 1868905 1019033 15771 1011733 1017234 1018288 1021160 1014543 1014652 1014674 1012834; final partial period: 0
+
+=== T12 trace 10/20, workers=3, 5/5 valid ===
+$ qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=<private-copy>/fs.img,if=none,format=raw,id=x0
+Guest command: cpuovershoot 10 3
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuovershoot 10 3
+CPU_CONFIG quota=10 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=10058690000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=12863900
+CPU_PERIOD index=1 runtime=12011576
+CPU_PERIOD index=2 runtime=12017931
+CPU_PERIOD index=3 runtime=12030640
+CPU_PERIOD index=4 runtime=12023145
+CPU_PERIOD index=5 runtime=12019810
+CPU_PERIOD index=6 runtime=12012924
+CPU_PERIOD index=7 runtime=12022392
+CPU_PERIOD index=8 runtime=12013351
+CPU_PERIOD index=9 runtime=12015276
+CPU_PERIOD index=10 runtime=12018533
+CPU_TRACE quota=10 periods=11 tail=6039682
+CPU_RESULT ticks=222 iterations=2284625000 ratio_bp=2271 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=12863192
+CPU_PERIOD index=1 runtime=12021727
+CPU_PERIOD index=2 runtime=12016447
+CPU_PERIOD index=3 runtime=12018862
+CPU_PERIOD index=4 runtime=12019391
+CPU_PERIOD index=5 runtime=12020880
+CPU_PERIOD index=6 runtime=12009751
+CPU_PERIOD index=7 runtime=12013942
+CPU_PERIOD index=8 runtime=12012122
+CPU_PERIOD index=9 runtime=12007008
+CPU_PERIOD index=10 runtime=12010651
+CPU_TRACE quota=10 periods=11 tail=6043688
+CPU_RESULT ticks=222 iterations=2307310000 ratio_bp=2293 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=12869278
+CPU_PERIOD index=1 runtime=12020315
+CPU_PERIOD index=2 runtime=12023548
+CPU_PERIOD index=3 runtime=12022934
+CPU_PERIOD index=4 runtime=12015821
+CPU_PERIOD index=5 runtime=12014401
+CPU_PERIOD index=6 runtime=12016946
+CPU_PERIOD index=7 runtime=12015742
+CPU_PERIOD index=8 runtime=12016874
+CPU_PERIOD index=9 runtime=12016859
+CPU_PERIOD index=10 runtime=12012573
+CPU_TRACE quota=10 periods=11 tail=6045753
+CPU_RESULT ticks=222 iterations=2246380000 ratio_bp=2233 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=12876196
+CPU_PERIOD index=1 runtime=12019950
+CPU_PERIOD index=2 runtime=12017936
+CPU_PERIOD index=3 runtime=12015019
+CPU_PERIOD index=4 runtime=12023743
+CPU_PERIOD index=5 runtime=12013984
+CPU_PERIOD index=6 runtime=12015711
+CPU_PERIOD index=7 runtime=12009063
+CPU_PERIOD index=8 runtime=12011584
+CPU_PERIOD index=9 runtime=12012268
+CPU_PERIOD index=10 runtime=12023096
+CPU_TRACE quota=10 periods=11 tail=6040982
+CPU_RESULT ticks=222 iterations=2345025000 ratio_bp=2331 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=12876189
+CPU_PERIOD index=1 runtime=12019855
+CPU_PERIOD index=2 runtime=12014158
+CPU_PERIOD index=3 runtime=12023878
+CPU_PERIOD index=4 runtime=12020031
+CPU_PERIOD index=5 runtime=12011413
+CPU_PERIOD index=6 runtime=12019365
+CPU_PERIOD index=7 runtime=12021552
+CPU_PERIOD index=8 runtime=12023866
+CPU_PERIOD index=9 runtime=12015145
+CPU_PERIOD index=10 runtime=12011433
+CPU_TRACE quota=10 periods=11 tail=6045123
+CPU_RESULT ticks=222 iterations=2448810000 ratio_bp=2434 status=PASS
+CPU_DONE failures=0
+Trial 1 PASS: runtime=139089160 peak=2863900 ratio=22.71%
+  Overshoot by period (index 0 onward): 2863900 2011576 2017931 2030640 2023145 2019810 2012924 2022392 2013351 2015276 2018533; final partial period: 0
+Trial 2 PASS: runtime=139057661 peak=2863192 ratio=22.93%
+  Overshoot by period (index 0 onward): 2863192 2021727 2016447 2018862 2019391 2020880 2009751 2013942 2012122 2007008 2010651; final partial period: 0
+Trial 3 PASS: runtime=139091044 peak=2869278 ratio=22.33%
+  Overshoot by period (index 0 onward): 2869278 2020315 2023548 2022934 2015821 2014401 2016946 2015742 2016874 2016859 2012573; final partial period: 0
+Trial 4 PASS: runtime=139079532 peak=2876196 ratio=23.31%
+  Overshoot by period (index 0 onward): 2876196 2019950 2017936 2015019 2023743 2013984 2015711 2009063 2011584 2012268 2023096; final partial period: 0
+Trial 5 PASS: runtime=139102008 peak=2876189 ratio=24.34%
+  Overshoot by period (index 0 onward): 2876189 2019855 2014158 2023878 2020031 2011413 2019365 2021552 2023866 2015145 2011433; final partial period: 0

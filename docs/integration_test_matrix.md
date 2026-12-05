@@ -3,7 +3,7 @@
 ## 1. Thông tin chung
 
 - Đề tài: Lightweight Containers trên xv6-riscv.
-- Nhánh phát triển: main.
+- Phiên bản SCRUM-103: nhánh `scrum-99-100`, commit `440141a`.
 - Hệ điều hành phát triển: Ubuntu.
 - Môi trường kiểm thử: QEMU RISC-V.
 - Bộ nhớ RAM: 128 MiB.
@@ -20,31 +20,31 @@
 - BLOCKED: Chưa thể hoàn thành do thiếu chức năng.
 - NOT RUN: Chưa thực hiện kiểm thử.
 
-## 3. Kết quả kiểm thử
+## 3. Kết quả kiểm thử SCRUM-103
 
 | Mã | Nội dung kiểm thử | Kết quả | Bằng chứng |
 |---|---|---|---|
-| T01 | Khởi động hệ điều hành | PASS | scrum97_final_build.log |
-| T02 | Thực thi chương trình user | PASS | scrum97_final_build.log |
-| T03 | Cách ly không gian PID | PASS | scrum97_final_cpu_pid.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T04 | Giới hạn số lượng tiến trình | PASS | scrum97_final_build.log |
-| T05 | Thu hồi quota tiến trình | PASS | scrum97_final_build.log |
-| T06 | Ngăn chặn fork bomb có giới hạn | PASS | scrum97_T06_forkbomb.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T07 | Cấp phát RAM dưới giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | scrum94_memory_quota.log, [regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL INCONCLUSIVE | [Regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
-| T10 | Giới hạn thời gian CPU | PASS | [Regression SCRUM-99](week5_handoff_files/SCRUM-99_integration_regression.txt) |
-| T11 | Làm mới quota CPU theo chu kỳ | PASS | [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
-| T12 | An toàn CPU trên nhiều hart | PASS trong phạm vi soft quota đã kiểm thử | [F3](week5_handoff_files/SCRUM-99_integration_regression.txt), [ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) |
-| T13 | Ngăn thoát khỏi thư mục gốc | PASS | scrum97_T13_root.log |
-| T14 | Cách ly nhiều container đồng thời | PASS | scrum97_T14_multi.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
-| T15 | Hủy và tái sử dụng container | PASS | T15_container_lifecycle.txt; T15_full_transcript.log, [lifetest trên bản tích hợp](week5_handoff_files/SCRUM-99_integration_regression.txt) |
-| T16 | Kiểm thử hồi quy xv6 | PASS | scrum97_final_usertests.log, [regression](week5_handoff_files/SCRUM-99_integration_regression.txt) |
-| SCRUM-100.4 | Đóng FD kế thừa từ 3 trở lên qua `container-run` | PASS trong phạm vi launcher | [Regression SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T01 | Khởi động hệ điều hành | PASS | `test_sysinfo`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T02 | Thực thi chương trình user | PASS | `hello`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T03 | Cách ly không gian PID | PASS | `pidns_test`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T04 | Giới hạn số lượng tiến trình | PASS | `ctest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T05 | Thu hồi quota tiến trình | PASS | `ctest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T06 | Ngăn chặn fork bomb có giới hạn | PASS | `forkbombtest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T07 | Cấp phát RAM dưới giới hạn | PASS | `memquotatest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | `memquotatest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL INCONCLUSIVE | `memquotatest, memfaulttest M01–M04`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T10 | Giới hạn thời gian CPU | PASS | `cputest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T11 | Làm mới quota CPU theo chu kỳ | PASS | `cputest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T12 | An toàn CPU trên nhiều hart | PASS trong phạm vi soft quota | `cpusleeptest, cpulocktest, cpusafetytest, cpuisotest, test-cpu-overshoot.py`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T13 | Ngăn thoát khỏi thư mục gốc | PASS | `setupc1, roottest, chroottest, ptest_neg`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T14 | Cách ly nhiều container đồng thời | PASS | `multi_ctest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T15 | Hủy và tái sử dụng container | PASS | `setupc1, lifetest`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| T16 | Kiểm thử hồi quy xv6 | PASS | `usertests -q`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
+| SCRUM-100.4 | Đóng FD kế thừa từ 3 trở lên qua `container-run` | PASS | `fdprobe launch closed`. [Regression tuần 5](week5_handoff_files/week5_final_regression.txt) |
 
-Bằng chứng cũ nằm trong `docs/test_evidence/`. Kết quả chạy lại tuần 5 có liên kết riêng trong bảng.
+Log SCRUM-103 ghi lệnh, tiêu chí, transcript và kết quả từng ca. `usertests -q` là T16. `forktest` chạy bổ sung. Các số liệu so sánh lịch sử nằm bên dưới.
 
-## 4. Kết quả nổi bật
+## 4. Số liệu và kết luận trước SCRUM-103
 
 ### T06 – Ngăn chặn fork bomb
 
@@ -131,14 +131,12 @@ Kết quả cuối cùng:
 ALL TESTS PASSED
 HOST_OK
 
-## 5. Thống kê
+## 5. Tổng kết SCRUM-103
 
-- Tổng số mục kiểm thử: 17.
-- PASS: 16.
-- PARTIAL: 1 (T09).
-- Tỷ lệ PASS: 94,12% trong phạm vi từng mục kiểm thử.
-
-Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10–T12 của SCRUM-99 và phạm vi bổ sung của SCRUM-100. Chỉ các mục có bằng chứng tích hợp mới được xem là đã chạy lại trên nhánh mới.
+- T01–T16 có 15 PASS, 1 PARTIAL, 0 FAIL, 0 BLOCKED, 0 INCONCLUSIVE. PHYSICAL là tiêu chí con của T09. Kết quả riêng: 4/4 INCONCLUSIVE.
+- Overshoot: 45/45 lượt đo hợp lệ, đỉnh 3.001.321 đơn vị runtime, 1 lượt vượt mốc tham chiếu 3.000.000. Mốc D15 chưa được chứng minh là cận cứng.
+- Soak: 3/3 vòng PASS trong cùng một boot. Mỗi vòng chạy lifecycle, bounded fork pressure, multi-container và CONTROL/QUOTA của M01–M04. Bộ đếm container được kiểm tra trước khi hủy descriptor trống. Sau mỗi vòng, host trả `HOST_OK`, RAM trống về 133.251.072 byte, có 3 slot tiến trình đang dùng và 7/7 slot container trống. [Log soak test](week5_handoff_files/week5_soak_test.txt)
+- PHYSICAL được chạy độc lập trong regression, mỗi ca một lượt. M04 đo được 0 trang trống tại B2. D16 vẫn cần bằng chứng `kalloc() == 0` từ đúng worker và đường gọi, cùng tối thiểu ba lượt độc lập mỗi ca.
 
 ## 6. Hạn chế còn tồn tại
 
@@ -157,6 +155,14 @@ cách ly thư mục gốc, giới hạn RAM và giới hạn CPU
 
 Hệ thống đã đạt phần lớn mục tiêu kỹ thuật tuần 4.
 
-T10–T12 đã được chạy lại trên nhánh tích hợp. CPU quota vẫn là soft quota.
+SCRUM-103 chạy lại T01–T16 và soak trên commit `440141a`. CPU quota vẫn là soft quota.
 
 SCRUM-100 giữ trạng thái PARTIAL. Xem [báo cáo bàn giao](week5_handoff_files/SCRUM-100_handoff.md).
+
+## 8. Kiểm chứng T12 tuần 6 — SCRUM-105
+
+| Mã | Kết quả | Bằng chứng mới |
+|---|---|---|
+| T12 | PASS trong phạm vi soft quota | 45/45 lượt hợp lệ trên QEMU 3 hart. Đỉnh 2.988.863, 0/45 lượt vượt mốc tham chiếu D15. F3 đạt 6/6 phiên, đỉnh 7 tick trong ngưỡng 40 tick. [Overshoot và hồi quy](week6_handoff_files/T12_cpu_final_validation.txt) · [F3](week6_handoff_files/T12_sleeplock_final.txt) |
+
+Worker tiến triển trong mọi lượt hợp lệ, `cputest` đạt 10/10 cửa sổ, và host phản hồi sau mỗi phiên. Các bài `cputest`, `cpusafetytest`, `cpuisotest`, `cpulocktest`, `multi_ctest`, `forktest` và `usertests -q` đều đạt trong đợt xác minh T12. Mốc 3.000.000 là tham chiếu D15. Cận cứng lý thuyết vẫn chưa được xác minh. [Bàn giao tuần 6](week6_handoff_files/SCRUM-105_handoff.md)
