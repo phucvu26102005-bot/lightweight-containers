@@ -20,7 +20,7 @@
 - BLOCKED: Chưa thể hoàn thành do thiếu chức năng.
 - NOT RUN: Chưa thực hiện kiểm thử.
 
-## 3. Kết quả kiểm thử
+## 3. Kết quả kiểm thử SCRUM-103
 
 | Mã | Nội dung kiểm thử | Kết quả | Bằng chứng |
 |---|---|---|---|
@@ -44,7 +44,7 @@
 
 Bằng chứng chạy lại SCRUM-103 dùng commit `bbf45f0fafda30835a989f450ec03046fee5d466`, cấu hình QEMU 128 MiB/3 harts, cùng filesystem sạch (SHA-256 ghi trong từng log). Lượt chạy với filesystem có fixture còn sót được giữ ở `SCRUM-103_combined_boot_attempt_invalid/` và không được tính. Xem [handoff SCRUM-103](week5_handoff_files/Scrum103_handoff.md).
 
-## 4. Kết quả nổi bật
+## 4. Số liệu và kết luận trước SCRUM-103
 
 ### T06 – Ngăn chặn fork bomb
 
@@ -131,14 +131,12 @@ Kết quả cuối cùng:
 ALL TESTS PASSED
 HOST_OK
 
-## 5. Thống kê
+## 5. Tổng kết SCRUM-103
 
-- Tổng số mục kiểm thử: 17.
-- PASS: 16.
-- PARTIAL: 1 (T09).
-- Tỷ lệ PASS: 94,12% trong phạm vi từng mục kiểm thử.
-
-Thống kê tích lũy gồm bằng chứng tuần 4, T15 của SCRUM-98 và T10–T12 của SCRUM-99 và phạm vi bổ sung của SCRUM-100. Chỉ các mục có bằng chứng tích hợp mới được xem là đã chạy lại trên nhánh mới.
+- T01–T16 có 15 PASS, 1 PARTIAL, 0 FAIL, 0 BLOCKED, 0 INCONCLUSIVE. PHYSICAL là tiêu chí con của T09. Kết quả riêng: 4/4 INCONCLUSIVE.
+- Overshoot: 45/45 lượt đo hợp lệ, đỉnh 3.001.321 đơn vị runtime, 1 lượt vượt mốc tham chiếu 3.000.000. Mốc D15 chưa được chứng minh là cận cứng.
+- Soak: 3/3 vòng PASS trong cùng một boot. Mỗi vòng chạy lifecycle, bounded fork pressure, multi-container và CONTROL/QUOTA của M01–M04. Bộ đếm container được kiểm tra trước khi hủy descriptor trống. Sau mỗi vòng, host trả `HOST_OK`, RAM trống về 133.251.072 byte, có 3 slot tiến trình đang dùng và 7/7 slot container trống. [Log soak test](week5_handoff_files/week5_soak_test.txt)
+- PHYSICAL được chạy độc lập trong regression, mỗi ca một lượt. M04 đo được 0 trang trống tại B2. D16 vẫn cần bằng chứng `kalloc() == 0` từ đúng worker và đường gọi, cùng tối thiểu ba lượt độc lập mỗi ca.
 
 ## 6. Hạn chế còn tồn tại
 
@@ -163,6 +161,14 @@ cách ly thư mục gốc, giới hạn RAM và giới hạn CPU
 
 Hệ thống đã đạt phần lớn mục tiêu kỹ thuật tuần 4.
 
-T10–T12 đã được chạy lại trên nhánh tích hợp. CPU quota vẫn là soft quota.
+SCRUM-103 chạy lại T01–T16 và soak trên commit `440141a`. CPU quota vẫn là soft quota.
 
 SCRUM-100 giữ trạng thái PARTIAL. Xem [báo cáo bàn giao](week5_handoff_files/SCRUM-100_handoff.md).
+
+## 8. Kiểm chứng T12 tuần 6 — SCRUM-105
+
+| Mã | Kết quả | Bằng chứng mới |
+|---|---|---|
+| T12 | PASS trong phạm vi soft quota | 45/45 lượt hợp lệ trên QEMU 3 hart. Đỉnh 2.988.863, 0/45 lượt vượt mốc tham chiếu D15. F3 đạt 6/6 phiên, đỉnh 7 tick trong ngưỡng 40 tick. [Overshoot và hồi quy](week6_handoff_files/T12_cpu_final_validation.txt) · [F3](week6_handoff_files/T12_sleeplock_final.txt) |
+
+Worker tiến triển trong mọi lượt hợp lệ, `cputest` đạt 10/10 cửa sổ, và host phản hồi sau mỗi phiên. Các bài `cputest`, `cpusafetytest`, `cpuisotest`, `cpulocktest`, `multi_ctest`, `forktest` và `usertests -q` đều đạt trong đợt xác minh T12. Mốc 3.000.000 là tham chiếu D15. Cận cứng lý thuyết vẫn chưa được xác minh. [Bàn giao tuần 6](week6_handoff_files/SCRUM-105_handoff.md)

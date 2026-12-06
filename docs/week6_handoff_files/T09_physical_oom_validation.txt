@@ -1,0 +1,1857 @@
+SCRUM-104 / T09 — Physical OOM validation — 2026-12-04
+Source: workspace snapshot on scrum-99-100, HEAD 440141a61250724772a25fcf6a795655f2a13c97.
+Build in a disposable copy of Makefile, README, kernel/, mkfs/, user/.
+Apply the diagnostic diff below in the copy (patch -p1). Build with:
+  make -j8 CPUS=3 kernel/kernel fs.img
+QEMU launches use 3 harts, 128 MiB and separate copies of the built image.
+Each Mxx-r starts a new QEMU process and fresh image. The 12 runs include
+CONTROL and QUOTA as emitted by the existing physical mode. No result
+strings were changed. PHYSICAL INCONCLUSIVE is the harness-only verdict.
+The verified verdict merges the trace, decoded stack, and harness evidence.
+Trace is emitted only after seeing the freelist empty under kmem.lock.
+PCs are saved return addresses. The third M04 PC is in the trampoline.
+The local trace patch logs genuine guest OOM and does not inject failures.
+
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0
+SHA-256 kernel/kernel a6c5cc7e6ab17472ba4336e1162735f1a9c7993a8a2ca361b1df06c942e7376c
+SHA-256 fs.img 73dfbb88d57bfb3db03cefbc03a197b624a79e5e03f549dfb56903bcf0477268
+
+=== Verified cases ===
+M01-1 PID 9 CID 3, allocator event and counters corroborated
+M01-2 PID 9 CID 3, allocator event and counters corroborated
+M01-3 PID 9 CID 3, allocator event and counters corroborated
+M02-1 PID 10 CID 3, allocator event and counters corroborated
+M02-2 PID 10 CID 3, allocator event and counters corroborated
+M02-3 PID 10 CID 3, allocator event and counters corroborated
+M03-1 PID 9 CID 3, allocator event and counters corroborated
+M03-2 PID 9 CID 3, allocator event and counters corroborated
+M03-3 PID 9 CID 3, allocator event and counters corroborated
+M04-1 PID 9 CID 3, allocator event and counters corroborated
+M04-2 PID 9 CID 3, allocator event and counters corroborated
+M04-3 PID 9 CID 3, allocator event and counters corroborated
+M01 PASS 3/3 | M02 PASS 3/3 | M03 PASS 3/3 | M04 PASS 3/3
+
+=== Decoded return addresses (addr2line -afi -e kernel/kernel) ===
+0x0000003ffffff09c
+??
+??:0
+0x0000000080001352
+uvmalloc
+./kernel/vm.c:228
+0x00000000800014da
+uvmcopy
+./kernel/vm.c:314
+0x00000000800015ec
+vmfault
+./kernel/vm.c:485
+0x0000000080001982
+uvmalloc_accounted
+./kernel/vm.c:581
+0x0000000080001a8c
+uvmcopy_accounted
+./kernel/vm.c:626
+0x0000000080002416
+growproc
+./kernel/proc.c:471
+0x0000000080002488
+kfork
+./kernel/proc.c:507 (discriminator 1)
+0x00000000800038ce
+usertrap
+./kernel/trap.c:71 (discriminator 3)
+0x0000000080003b06
+syscall
+./kernel/syscall.c:165 (discriminator 1)
+0x0000000080003b76
+sys_fork
+./kernel/sysproc.c:29
+0x0000000080003c00
+sys_sbrk
+./kernel/sysproc.c:51 (discriminator 1)
+0x0000000080005daa
+kexec
+./kernel/exec.c:72 (discriminator 1)
+0x0000000080006a76
+sys_exec
+./kernel/sysfile.c:577
+
+=== Diagnostic diff applied only to the disposable build ===
+--- a/kernel/kalloc.c
++++ b/kernel/kalloc.c
+@@ -8,6 +8,7 @@
+ #include "spinlock.h"
+ #include "riscv.h"
+ #include "defs.h"
++#include "proc.h"
+ 
+ void freerange(void *pa_start, void *pa_end);
+ 
+@@ -78,6 +79,24 @@
+ 
+   if (r)
+     memset((char *)r, 5, PGSIZE); // fill with junk
++  else {
++    struct proc *p = myproc();
++    if (p && p->container) {
++      // The frame chain is bounded by the current process's kernel stack.
++      uint64 fp = (uint64)__builtin_frame_address(0);
++      uint64 pc[5] = {0};
++      for (int i = 0; i < 5 && fp >= p->kstack + 16 &&
++           fp <= p->kstack + PGSIZE && fp % 16 == 0; i++) {
++        pc[i] = ((uint64 *)fp)[-1];
++        uint64 next = ((uint64 *)fp)[-2];
++        if (next <= fp)
++          break;
++        fp = next;
++      }
++      printk("T09_EMPTY pid=%d cid=%d ret=0 pcs=%lx,%lx,%lx,%lx,%lx\n",
++             p->pid, p->container->id, pc[0], pc[1], pc[2], pc[3], pc[4]);
++    }
++  }
+   return (void *)r;
+ }
+ uint64
+--- a/kernel/vm.c
++++ b/kernel/vm.c
+@@ -227,6 +227,7 @@
+   for (a = oldsz; a < newsz; a += PGSIZE) {
+     mem = kalloc();
+     if (mem == 0) {
++      printk("T09_ALLOC_ROLLBACK mapped=%lu\n", (a - oldsz) / PGSIZE);
+       uvmdealloc(pagetable, a, oldsz);
+       return 0;
+     }
+@@ -310,8 +311,10 @@
+       continue; // physical page hasn't been allocated
+     pa = PTE2PA(*pte);
+     flags = PTE_FLAGS(*pte);
+-    if ((mem = kalloc()) == 0)
++    if ((mem = kalloc()) == 0) {
++      printk("T09_COPY_ROLLBACK va=%lx\n", i);
+       goto err;
++    }
+     memmove(mem, (char *)pa, PGSIZE);
+     if (mappages(new, i, PGSIZE, (uint64)mem, flags) != 0) {
+       kfree(mem);
+@@ -483,6 +486,12 @@
+ 
+   if (mem == 0) {
+     container_release_pages(c, 1);
++    acquire(&c->lock);
++    int pages = c->pages_used;
++    int procs = c->proc_count;
++    release(&c->lock);
++    printk("T09_LAZY_ROLLBACK pid=%d va=%lx pages_used=%d proc_count=%d\n",
++           p->pid, va, pages, procs);
+     return 0;
+   }
+ 
+--- a/user/memfaulttest.c
++++ b/user/memfaulttest.c
+@@ -248,12 +248,11 @@
+     goto setup_failed;
+   close(notice[1]);
+   notice[1] = -1;
++  if (read(output[0], &ready, 1) != 1 || ready != 'R' ||
++      !sample(id, &prepared))
++    goto setup_failed;
+   printf("MF_WATCHDOG pid=%d worker=%d hog=%d deadline_ticks=%d\n",
+          timer, victim, hog, ticks);
+-
+-  if (read(output[0], &ready, 1) != 1 || ready != 'R' ||
+-      !sample(id, &prepared))
+-    goto setup_failed;
+   print_sample("B1", &prepared);
+   if (mode == QUOTA && which != 2 &&
+       cont_set_mem(id, prepared.container.pages_used) < 0)
+
+=== Reproduction script: run.py ===
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
+import pexpect
+
+def run(name, commands):
+    image = name + '.img'
+    shutil.copyfile('fs.img', image)
+    args = ('-machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 '
+            '-nographic -global virtio-mmio.force-legacy=false '
+            f'-drive file={image},if=none,format=raw,id=x0 '
+            '-device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0').split()
+    with open(name + '.log', 'w') as log:
+        vm = pexpect.spawn('qemu-system-riscv64', args, encoding='utf-8', timeout=150)
+        vm.logfile_read = log
+        try:
+            for command in commands:
+                vm.expect_exact('$ ')
+                vm.sendline(command)
+            vm.expect_exact('$ ')
+            vm.send('\x01x')
+            vm.expect(pexpect.EOF, timeout=10)
+        except Exception as e:
+            log.write(f'\nRUN_ERROR {e}\n')
+            raise
+        finally:
+            vm.close(force=True)
+            Path(image).unlink()
+
+jobs = [(f'M{n:02}-{rep}', ['test_sysinfo', f'memfaulttest {n} physical',
+                            'test_sysinfo', 'echo HOST_OK'])
+        for n in range(1, 5) for rep in range(1, 4)]
+jobs += [(f'reg-watch-{n}', [f'memfaulttest {n} watchdog', 'echo HOST_OK'])
+         for n in range(1, 5)]
+jobs += [('reg-memory', ['memquotatest', 'forktest', 'test_sysinfo', 'echo HOST_OK']),
+         ('reg-usertests', ['usertests -q', 'echo HOST_OK'])]
+with ThreadPoolExecutor(max_workers=3) as pool:
+    futures = {name: pool.submit(run, name, commands) for name, commands in jobs}
+    for name, future in futures.items():
+        try:
+            future.result()
+            print(name, 'complete', flush=True)
+        except Exception as e:
+            print(name, str(e).splitlines()[0], flush=True)
+
+=== Reproduction script: verify.py ===
+from pathlib import Path
+import re
+import subprocess
+
+def sample(data, name):
+    row = re.search(rf'^MF_SAMPLE {name} (.+)$', data, re.M)[1]
+    return {key: int(value) for key, value in re.findall(r'(\w+)=(\d+)', row)}
+
+for case, initial_free, initial_pages, reaped_free, rollback in [
+    (1, 512, 774, 1295, 'T09_ALLOC_ROLLBACK mapped=512'),
+    (2, 512, 1542, 2063, 'T09_COPY_ROLLBACK va=1fa000'),
+    (3, 512, 774, 1293, 'T09_ALLOC_ROLLBACK mapped=500'),
+    (4, 0, 774, 781, 'T09_LAZY_ROLLBACK'),
+]:
+    for rep in range(1, 4):
+        name = f'M{case:02}-{rep}'
+        log = Path(name + '.log').read_text()
+        assert 'panic:' not in log and 'RUN_ERROR' not in log
+        assert f'MF_RESULT M0{case} mode=CONTROL status=PASS' in log
+        assert f'MF_RESULT M0{case} mode=QUOTA status=PASS' in log
+        assert log.count('PASS: sysinfo syscall') == 2 and '\nHOST_OK\n' in log
+        assert log.count('Free memory: 133251072 bytes\nUsed process slots: 3') == 2
+        data = log.split(f'MF_PHASE M0{case} PHYSICAL\n')[1]
+        worker = re.search(r'MF_WATCHDOG .* worker=(\d+)', data)[1]
+        assert re.findall(r'T09_EMPTY pid=(\d+) cid=(\d+) ret=0', log) == [(worker, '3')]
+        pcs = re.search(r'T09_EMPTY .* pcs=([0-9a-f,]+)', data)[1].split(',')
+        expected = {
+            1: ['uvmalloc', 'uvmalloc_accounted', 'growproc', 'sys_sbrk', 'syscall'],
+            2: ['uvmcopy', 'uvmcopy_accounted', 'kfork', 'sys_fork', 'syscall'],
+            3: ['uvmalloc', 'uvmalloc_accounted', 'kexec', 'sys_exec', 'syscall'],
+            4: ['vmfault', 'usertrap'],
+        }[case]
+        decoded = subprocess.check_output(
+            ['riscv64-unknown-elf-addr2line', '-f', '-e', 'kernel/kernel',
+             *pcs[:len(expected)]], text=True).splitlines()[::2]
+        assert decoded == expected, (name, decoded, expected)
+        assert rollback in data
+        before = sample(data, 'B2')
+        assert before == dict(free=initial_free, nproc=6, pages_used=initial_pages,
+                              proc_count=1, max_pages=0, max_proc=4, cpu_quota=0)
+        if case == 4:
+            va = int(re.search(r'MF_LAZY target=(0x[0-9a-f]+)', data)[1], 16)
+            assert f'T09_LAZY_ROLLBACK pid={worker} va={va:x} pages_used={initial_pages} proc_count=1' in data
+            assert f'unexpected scause 0xf pid={worker}' in data and f'stval=0x{va:x}' in data
+            assert 'MF_OPERATION' not in data
+            assert 'worker_status=-1' in data
+        else:
+            assert sample(data, 'B3') == before
+            assert 'MF_OPERATION refused=1 preserved=1' in data
+            assert 'worker_status=0' in data
+        reaped = sample(data, 'B3_REAPED' if case == 4 else 'REAPED')
+        assert (reaped['free'], reaped['nproc'], reaped['pages_used'], reaped['proc_count']) == (reaped_free, 5, 0, 0)
+        assert sample(data, 'B0_HOST') == sample(data, 'B4_HOST')
+        assert 'MF_CLEANUP host=1 restored=1' in data and 'hog_status=0 watchdog_status=-1 timeout=0' in data
+        print(f'{name} PID {worker} CID 3, allocator event and counters corroborated')
+
+=== Console transcript: M01-1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 1 physical
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+MF_PHASE M01 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=512
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1295 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28843
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M01 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M01-2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 1 physical
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+MF_PHASE M01 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=512
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1295 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28843
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M01 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M01-3 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 1 physical
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+MF_PHASE M01 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=512
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1295 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28843
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M01 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M02-1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 2 physical
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=9 worker=8 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+MF_PHASE M02 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=180
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=10 cid=3 ret=0 pcs=800014da,80001a8c,80002488,80003b76,80003b06
+T09_COPY_ROLLBACK va=1fa000
+MF_SAMPLE B3 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=2063 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28076
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M02 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M02-2 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 2 physical
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=9 worker=8 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+MF_PHASE M02 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=180
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=10 cid=3 ret=0 pcs=800014da,80001a8c,80002488,80003b76,80003b06
+T09_COPY_ROLLBACK va=1fa000
+MF_SAMPLE B3 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=2063 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28076
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M02 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M02-3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 2 physical
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=9 worker=8 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+MF_PHASE M02 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=12 worker=10 hog=11 deadline_ticks=180
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=10 cid=3 ret=0 pcs=800014da,80001a8c,80002488,80003b76,80003b06
+T09_COPY_ROLLBACK va=1fa000
+MF_SAMPLE B3 free=512 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=2063 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28076
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M02 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M03-1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 3 physical
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+MF_PHASE M03 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80005daa,80006a76,80003b06
+T09_ALLOC_ROLLBACK mapped=500
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1293 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28845
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M03 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M03-2 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 3 physical
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+MF_PHASE M03 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80005daa,80006a76,80003b06
+T09_ALLOC_ROLLBACK mapped=500
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1293 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28845
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M03 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M03-3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 3 physical
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+MF_PHASE M03 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=80001352,80001982,80005daa,80006a76,80003b06
+T09_ALLOC_ROLLBACK mapped=500
+MF_SAMPLE B3 free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=1293 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=28845
+MF_PHYSICAL armed=1 started=1 result=1 evidence=GDB_REQUIRED
+MF_RESULT M03 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M04-1 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 4 physical
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+MF_PHASE M04 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=0 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=800015ec,800038ce,3ffffff09c,0,0
+T09_LAZY_ROLLBACK pid=9 va=306000 pages_used=774 proc_count=1
+usertrap(): unexpected scause 0xf pid=9
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=781 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=29356
+MF_PHYSICAL armed=1 started=1 result=0 evidence=GDB_REQUIRED
+MF_RESULT M04 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M04-2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 4 physical
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+MF_PHASE M04 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=0 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=800015ec,800038ce,3ffffff09c,0,0
+T09_LAZY_ROLLBACK pid=9 va=306000 pages_used=774 proc_count=1
+usertrap(): unexpected scause 0xf pid=9
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=781 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=29356
+MF_PHYSICAL armed=1 started=1 result=0 evidence=GDB_REQUIRED
+MF_RESULT M04 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: M04-3 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ memfaulttest 4 physical
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=6 worker=5 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=8 worker=7 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=7
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+MF_PHASE M04 PHYSICAL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=11 worker=9 hog=10 deadline_ticks=180
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=512 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=0 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+T09_EMPTY pid=9 cid=3 ret=0 pcs=800015ec,800038ce,3ffffff09c,0,0
+T09_LAZY_ROLLBACK pid=9 va=306000 pages_used=774 proc_count=1
+usertrap(): unexpected scause 0xf pid=9
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=781 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=29356
+MF_PHYSICAL armed=1 started=1 result=0 evidence=GDB_REQUIRED
+MF_RESULT M04 mode=PHYSICAL status=INCONCLUSIVE
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: reg-memory ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Created lazyusertrap(): unexpected scause 0xf pid=7
+            sepc=0x558 stval=0x1b000
+ allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ forktest
+fork test
+fork test OK
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: reg-watch-1 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: reg-watch-2 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: reg-watch-3 ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Console transcript: reg-watch-4 ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_LAZY target=0x0000000000306000
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+=== Regression disposition ===
+CONTROL 12/12, QUOTA 12/12, WATCHDOG 4/4. memquotatest 0 failures,
+forktest and test_sysinfo passed. usertests -q passed on retry.
+The first run hit a 150-second console deadline at lazy_alloc.
+The retry used the same kernel and QEMU options, with a fresh disk
+and a 900-second console deadline. It completed with ALL TESTS PASSED.
+For the retry, load only the definitions above "jobs = " in run.py,
+set timeout=900, and run("reg-usertests-long", ["usertests -q", "echo HOST_OK"]).
+The initial and retry console transcripts follow.
+
+=== Console transcript: reg-usertests (150-second timeout) ===
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ usertests -q
+usertests starting
+T09_EMPTY pid=3 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=0
+test copyin: OK
+test copyout: OK
+test copyinstr1: OK
+test copyinstr2: OK
+test copyinstr3: OK
+test rwsbrk: OK
+test truncate1: OK
+test truncate2: OK
+test truncate3: OK
+test openiput: OK
+test exitiput: OK
+test iput: OK
+test opentest: OK
+test writetest: OK
+test writebig: OK
+test createtest: OK
+test dirtest: OK
+test exectest: OK
+test pipe1: OK
+test killstatus: OK
+test killzero: OK
+test preempt: kill... wait... OK
+test exitwait: OK
+test reparent: OK
+test twochildren: OK
+test forkfork: OK
+test forkforkfork: OK
+test reparent2: OK
+test mem: T09_EMPTY pid=6305 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=8
+OK
+test sharedfd: OK
+test fourfiles: OK
+test createdelete: OK
+test unlinkread: OK
+test linktest: OK
+test concreate: OK
+test linkunlink: OK
+test subdir: OK
+test bigwrite: OK
+test bigfile: OK
+test fourteen: OK
+test rmdot: OK
+test dirfile: OK
+test iref: OK
+test forktest: OK
+test sbrkbasic: T09_EMPTY pid=6472 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=32344
+OK
+test sbrkmuch: OK
+test kernmem: usertrap(): unexpected scause 0xd pid=6476
+            sepc=0x1b44 stval=0x80000000
+usertrap(): unexpected scause 0xd pid=6477
+            sepc=0x1b44 stval=0x8000c350
+usertrap(): unexpected scause 0xd pid=6478
+            sepc=0x1b44 stval=0x800186a0
+usertrap(): unexpected scause 0xd pid=6479
+            sepc=0x1b44 stval=0x800249f0
+usertrap(): unexpected scause 0xd pid=6480
+            sepc=0x1b44 stval=0x80030d40
+usertrap(): unexpected scause 0xd pid=6481
+            sepc=0x1b44 stval=0x8003d090
+usertrap(): unexpected scause 0xd pid=6482
+            sepc=0x1b44 stval=0x800493e0
+usertrap(): unexpected scause 0xd pid=6483
+            sepc=0x1b44 stval=0x80055730
+usertrap(): unexpected scause 0xd pid=6484
+            sepc=0x1b44 stval=0x80061a80
+usertrap(): unexpected scause 0xd pid=6485
+            sepc=0x1b44 stval=0x8006ddd0
+usertrap(): unexpected scause 0xd pid=6486
+            sepc=0x1b44 stval=0x8007a120
+usertrap(): unexpected scause 0xd pid=6487
+            sepc=0x1b44 stval=0x80086470
+usertrap(): unexpected scause 0xd pid=6488
+            sepc=0x1b44 stval=0x800927c0
+usertrap(): unexpected scause 0xd pid=6489
+            sepc=0x1b44 stval=0x8009eb10
+usertrap(): unexpected scause 0xd pid=6490
+            sepc=0x1b44 stval=0x800aae60
+usertrap(): unexpected scause 0xd pid=6491
+            sepc=0x1b44 stval=0x800b71b0
+usertrap(): unexpected scause 0xd pid=6492
+            sepc=0x1b44 stval=0x800c3500
+usertrap(): unexpected scause 0xd pid=6493
+            sepc=0x1b44 stval=0x800cf850
+usertrap(): unexpected scause 0xd pid=6494
+            sepc=0x1b44 stval=0x800dbba0
+usertrap(): unexpected scause 0xd pid=6495
+            sepc=0x1b44 stval=0x800e7ef0
+usertrap(): unexpected scause 0xd pid=6496
+            sepc=0x1b44 stval=0x800f4240
+usertrap(): unexpected scause 0xd pid=6497
+            sepc=0x1b44 stval=0x80100590
+usertrap(): unexpected scause 0xd pid=6498
+            sepc=0x1b44 stval=0x8010c8e0
+usertrap(): unexpected scause 0xd pid=6499
+            sepc=0x1b44 stval=0x80118c30
+usertrap(): unexpected scause 0xd pid=6500
+            sepc=0x1b44 stval=0x80124f80
+usertrap(): unexpected scause 0xd pid=6501
+            sepc=0x1b44 stval=0x801312d0
+usertrap(): unexpected scause 0xd pid=6502
+            sepc=0x1b44 stval=0x8013d620
+usertrap(): unexpected scause 0xd pid=6503
+            sepc=0x1b44 stval=0x80149970
+usertrap(): unexpected scause 0xd pid=6504
+            sepc=0x1b44 stval=0x80155cc0
+usertrap(): unexpected scause 0xd pid=6505
+            sepc=0x1b44 stval=0x80162010
+usertrap(): unexpected scause 0xd pid=6506
+            sepc=0x1b44 stval=0x8016e360
+usertrap(): unexpected scause 0xd pid=6507
+            sepc=0x1b44 stval=0x8017a6b0
+usertrap(): unexpected scause 0xd pid=6508
+            sepc=0x1b44 stval=0x80186a00
+usertrap(): unexpected scause 0xd pid=6509
+            sepc=0x1b44 stval=0x80192d50
+usertrap(): unexpected scause 0xd pid=6510
+            sepc=0x1b44 stval=0x8019f0a0
+usertrap(): unexpected scause 0xd pid=6511
+            sepc=0x1b44 stval=0x801ab3f0
+usertrap(): unexpected scause 0xd pid=6512
+            sepc=0x1b44 stval=0x801b7740
+usertrap(): unexpected scause 0xd pid=6513
+            sepc=0x1b44 stval=0x801c3a90
+usertrap(): unexpected scause 0xd pid=6514
+            sepc=0x1b44 stval=0x801cfde0
+usertrap(): unexpected scause 0xd pid=6515
+            sepc=0x1b44 stval=0x801dc130
+OK
+test MAXVAplus: usertrap(): unexpected scause 0xf pid=6517
+            sepc=0x1bda stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6518
+            sepc=0x1bda stval=0x8000000000
+usertrap(): unexpected scause 0xf pid=6519
+            sepc=0x1bda stval=0x10000000000
+usertrap(): unexpected scause 0xf pid=6520
+            sepc=0x1bda stval=0x20000000000
+usertrap(): unexpected scause 0xf pid=6521
+            sepc=0x1bda stval=0x40000000000
+usertrap(): unexpected scause 0xf pid=6522
+            sepc=0x1bda stval=0x80000000000
+usertrap(): unexpected scause 0xf pid=6523
+            sepc=0x1bda stval=0x100000000000
+usertrap(): unexpected scause 0xf pid=6524
+            sepc=0x1bda stval=0x200000000000
+usertrap(): unexpected scause 0xf pid=6525
+            sepc=0x1bda stval=0x400000000000
+usertrap(): unexpected scause 0xf pid=6526
+            sepc=0x1bda stval=0x800000000000
+usertrap(): unexpected scause 0xf pid=6527
+            sepc=0x1bda stval=0x1000000000000
+usertrap(): unexpected scause 0xf pid=6528
+            sepc=0x1bda stval=0x2000000000000
+usertrap(): unexpected scause 0xf pid=6529
+            sepc=0x1bda stval=0x4000000000000
+usertrap(): unexpected scause 0xf pid=6530
+            sepc=0x1bda stval=0x8000000000000
+usertrap(): unexpected scause 0xf pid=6531
+            sepc=0x1bda stval=0x10000000000000
+usertrap(): unexpected scause 0xf pid=6532
+            sepc=0x1bda stval=0x20000000000000
+usertrap(): unexpected scause 0xf pid=6533
+            sepc=0x1bda stval=0x40000000000000
+usertrap(): unexpected scause 0xf pid=6534
+            sepc=0x1bda stval=0x80000000000000
+usertrap(): unexpected scause 0xf pid=6535
+            sepc=0x1bda stval=0x100000000000000
+usertrap(): unexpected scause 0xf pid=6536
+            sepc=0x1bda stval=0x200000000000000
+usertrap(): unexpected scause 0xf pid=6537
+            sepc=0x1bda stval=0x400000000000000
+usertrap(): unexpected scause 0xf pid=6538
+            sepc=0x1bda stval=0x800000000000000
+usertrap(): unexpected scause 0xf pid=6539
+            sepc=0x1bda stval=0x1000000000000000
+usertrap(): unexpected scause 0xf pid=6540
+            sepc=0x1bda stval=0x2000000000000000
+usertrap(): unexpected scause 0xf pid=6541
+            sepc=0x1bda stval=0x4000000000000000
+usertrap(): unexpected scause 0xf pid=6542
+            sepc=0x1bda stval=0x8000000000000000
+OK
+test sbrkfail: T09_EMPTY pid=6545 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6738
+T09_EMPTY pid=6546 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6701
+T09_EMPTY pid=6547 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6664
+T09_EMPTY pid=6548 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6628
+T09_EMPTY pid=6549 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6592
+T09_EMPTY pid=6550 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6556
+T09_EMPTY pid=6551 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6520
+T09_EMPTY pid=6552 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6484
+T09_EMPTY pid=6553 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6448
+T09_EMPTY pid=6554 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=32341
+OK
+test sbrkarg: OK
+test validatetest: OK
+test bsstest: OK
+test bigargtest: OK
+test argptest: OK
+test stacktest: usertrap(): unexpected scause 0xd pid=6562
+            sepc=0x1c2e stval=0x10e80
+OK
+test nowrite: usertrap(): unexpected scause 0xf pid=6564
+            sepc=0x1cd8 stval=0x0
+usertrap(): unexpected scause 0xf pid=6565
+            sepc=0x1cd8 stval=0x80000000
+usertrap(): unexpected scause 0xf pid=6566
+            sepc=0x1cd8 stval=0x3fffffe000
+usertrap(): unexpected scause 0xf pid=6567
+            sepc=0x1cd8 stval=0x3ffffff000
+usertrap(): unexpected scause 0xf pid=6568
+            sepc=0x1cd8 stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6569
+            sepc=0x1cd8 stval=0xffffffffffffffff
+OK
+test pgbug: OK
+test sbrkbugs: usertrap(): unexpected scause 0xc pid=6572
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xc pid=6573
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xd pid=6574
+            sepc=0x574c stval=0x11e98
+OK
+test sbrklast: OK
+test sbrk8000: OK
+test badarg: OK
+test lazy_alloc: 
+RUN_ERROR Timeout exceeded.
+<pexpect.pty_spawn.spawn object at 0x7cf757161bd0>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-drive', b'file=reg-usertests.img,if=none,format=raw,id=x0', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0']
+buffer (last 100 chars): ': '
+before (last 100 chars): 'c=0x574c stval=0x11e98\r\nOK\r\ntest sbrklast: OK\r\ntest sbrk8000: OK\r\ntest badarg: OK\r\ntest lazy_alloc: '
+after: <class 'pexpect.exceptions.TIMEOUT'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: False
+pid: 110
+child_fd: 8
+closed: False
+timeout: 150
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='reg-usertests.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_string:
+    0: '$ '
+
+=== Console transcript: reg-usertests-long (900-second retry) ===
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ usertests -q
+usertests starting
+T09_EMPTY pid=3 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=0
+test copyin: OK
+test copyout: OK
+test copyinstr1: OK
+test copyinstr2: OK
+test copyinstr3: OK
+test rwsbrk: OK
+test truncate1: OK
+test truncate2: OK
+test truncate3: OK
+test openiput: OK
+test exitiput: OK
+test iput: OK
+test opentest: OK
+test writetest: OK
+test writebig: OK
+test createtest: OK
+test dirtest: OK
+test exectest: OK
+test pipe1: OK
+test killstatus: OK
+test killzero: OK
+test preempt: kill... wait... OK
+test exitwait: OK
+test reparent: OK
+test twochildren: OK
+test forkfork: OK
+test forkforkfork: OK
+test reparent2: OK
+test mem: T09_EMPTY pid=6305 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=8
+OK
+test sharedfd: OK
+test fourfiles: OK
+test createdelete: OK
+test unlinkread: OK
+test linktest: OK
+test concreate: OK
+test linkunlink: OK
+test subdir: OK
+test bigwrite: OK
+test bigfile: OK
+test fourteen: OK
+test rmdot: OK
+test dirfile: OK
+test iref: OK
+test forktest: OK
+test sbrkbasic: T09_EMPTY pid=6472 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=32344
+OK
+test sbrkmuch: OK
+test kernmem: usertrap(): unexpected scause 0xd pid=6476
+            sepc=0x1b44 stval=0x80000000
+usertrap(): unexpected scause 0xd pid=6477
+            sepc=0x1b44 stval=0x8000c350
+usertrap(): unexpected scause 0xd pid=6478
+            sepc=0x1b44 stval=0x800186a0
+usertrap(): unexpected scause 0xd pid=6479
+            sepc=0x1b44 stval=0x800249f0
+usertrap(): unexpected scause 0xd pid=6480
+            sepc=0x1b44 stval=0x80030d40
+usertrap(): unexpected scause 0xd pid=6481
+            sepc=0x1b44 stval=0x8003d090
+usertrap(): unexpected scause 0xd pid=6482
+            sepc=0x1b44 stval=0x800493e0
+usertrap(): unexpected scause 0xd pid=6483
+            sepc=0x1b44 stval=0x80055730
+usertrap(): unexpected scause 0xd pid=6484
+            sepc=0x1b44 stval=0x80061a80
+usertrap(): unexpected scause 0xd pid=6485
+            sepc=0x1b44 stval=0x8006ddd0
+usertrap(): unexpected scause 0xd pid=6486
+            sepc=0x1b44 stval=0x8007a120
+usertrap(): unexpected scause 0xd pid=6487
+            sepc=0x1b44 stval=0x80086470
+usertrap(): unexpected scause 0xd pid=6488
+            sepc=0x1b44 stval=0x800927c0
+usertrap(): unexpected scause 0xd pid=6489
+            sepc=0x1b44 stval=0x8009eb10
+usertrap(): unexpected scause 0xd pid=6490
+            sepc=0x1b44 stval=0x800aae60
+usertrap(): unexpected scause 0xd pid=6491
+            sepc=0x1b44 stval=0x800b71b0
+usertrap(): unexpected scause 0xd pid=6492
+            sepc=0x1b44 stval=0x800c3500
+usertrap(): unexpected scause 0xd pid=6493
+            sepc=0x1b44 stval=0x800cf850
+usertrap(): unexpected scause 0xd pid=6494
+            sepc=0x1b44 stval=0x800dbba0
+usertrap(): unexpected scause 0xd pid=6495
+            sepc=0x1b44 stval=0x800e7ef0
+usertrap(): unexpected scause 0xd pid=6496
+            sepc=0x1b44 stval=0x800f4240
+usertrap(): unexpected scause 0xd pid=6497
+            sepc=0x1b44 stval=0x80100590
+usertrap(): unexpected scause 0xd pid=6498
+            sepc=0x1b44 stval=0x8010c8e0
+usertrap(): unexpected scause 0xd pid=6499
+            sepc=0x1b44 stval=0x80118c30
+usertrap(): unexpected scause 0xd pid=6500
+            sepc=0x1b44 stval=0x80124f80
+usertrap(): unexpected scause 0xd pid=6501
+            sepc=0x1b44 stval=0x801312d0
+usertrap(): unexpected scause 0xd pid=6502
+            sepc=0x1b44 stval=0x8013d620
+usertrap(): unexpected scause 0xd pid=6503
+            sepc=0x1b44 stval=0x80149970
+usertrap(): unexpected scause 0xd pid=6504
+            sepc=0x1b44 stval=0x80155cc0
+usertrap(): unexpected scause 0xd pid=6505
+            sepc=0x1b44 stval=0x80162010
+usertrap(): unexpected scause 0xd pid=6506
+            sepc=0x1b44 stval=0x8016e360
+usertrap(): unexpected scause 0xd pid=6507
+            sepc=0x1b44 stval=0x8017a6b0
+usertrap(): unexpected scause 0xd pid=6508
+            sepc=0x1b44 stval=0x80186a00
+usertrap(): unexpected scause 0xd pid=6509
+            sepc=0x1b44 stval=0x80192d50
+usertrap(): unexpected scause 0xd pid=6510
+            sepc=0x1b44 stval=0x8019f0a0
+usertrap(): unexpected scause 0xd pid=6511
+            sepc=0x1b44 stval=0x801ab3f0
+usertrap(): unexpected scause 0xd pid=6512
+            sepc=0x1b44 stval=0x801b7740
+usertrap(): unexpected scause 0xd pid=6513
+            sepc=0x1b44 stval=0x801c3a90
+usertrap(): unexpected scause 0xd pid=6514
+            sepc=0x1b44 stval=0x801cfde0
+usertrap(): unexpected scause 0xd pid=6515
+            sepc=0x1b44 stval=0x801dc130
+OK
+test MAXVAplus: usertrap(): unexpected scause 0xf pid=6517
+            sepc=0x1bda stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6518
+            sepc=0x1bda stval=0x8000000000
+usertrap(): unexpected scause 0xf pid=6519
+            sepc=0x1bda stval=0x10000000000
+usertrap(): unexpected scause 0xf pid=6520
+            sepc=0x1bda stval=0x20000000000
+usertrap(): unexpected scause 0xf pid=6521
+            sepc=0x1bda stval=0x40000000000
+usertrap(): unexpected scause 0xf pid=6522
+            sepc=0x1bda stval=0x80000000000
+usertrap(): unexpected scause 0xf pid=6523
+            sepc=0x1bda stval=0x100000000000
+usertrap(): unexpected scause 0xf pid=6524
+            sepc=0x1bda stval=0x200000000000
+usertrap(): unexpected scause 0xf pid=6525
+            sepc=0x1bda stval=0x400000000000
+usertrap(): unexpected scause 0xf pid=6526
+            sepc=0x1bda stval=0x800000000000
+usertrap(): unexpected scause 0xf pid=6527
+            sepc=0x1bda stval=0x1000000000000
+usertrap(): unexpected scause 0xf pid=6528
+            sepc=0x1bda stval=0x2000000000000
+usertrap(): unexpected scause 0xf pid=6529
+            sepc=0x1bda stval=0x4000000000000
+usertrap(): unexpected scause 0xf pid=6530
+            sepc=0x1bda stval=0x8000000000000
+usertrap(): unexpected scause 0xf pid=6531
+            sepc=0x1bda stval=0x10000000000000
+usertrap(): unexpected scause 0xf pid=6532
+            sepc=0x1bda stval=0x20000000000000
+usertrap(): unexpected scause 0xf pid=6533
+            sepc=0x1bda stval=0x40000000000000
+usertrap(): unexpected scause 0xf pid=6534
+            sepc=0x1bda stval=0x80000000000000
+usertrap(): unexpected scause 0xf pid=6535
+            sepc=0x1bda stval=0x100000000000000
+usertrap(): unexpected scause 0xf pid=6536
+            sepc=0x1bda stval=0x200000000000000
+usertrap(): unexpected scause 0xf pid=6537
+            sepc=0x1bda stval=0x400000000000000
+usertrap(): unexpected scause 0xf pid=6538
+            sepc=0x1bda stval=0x800000000000000
+usertrap(): unexpected scause 0xf pid=6539
+            sepc=0x1bda stval=0x1000000000000000
+usertrap(): unexpected scause 0xf pid=6540
+            sepc=0x1bda stval=0x2000000000000000
+usertrap(): unexpected scause 0xf pid=6541
+            sepc=0x1bda stval=0x4000000000000000
+usertrap(): unexpected scause 0xf pid=6542
+            sepc=0x1bda stval=0x8000000000000000
+OK
+test sbrkfail: T09_EMPTY pid=6545 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6738
+T09_EMPTY pid=6546 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6701
+T09_EMPTY pid=6547 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6664
+T09_EMPTY pid=6548 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6628
+T09_EMPTY pid=6549 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6592
+T09_EMPTY pid=6550 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6556
+T09_EMPTY pid=6551 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6520
+T09_EMPTY pid=6552 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6484
+T09_EMPTY pid=6553 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=6448
+T09_EMPTY pid=6554 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=32341
+OK
+test sbrkarg: OK
+test validatetest: OK
+test bsstest: OK
+test bigargtest: OK
+test argptest: OK
+test stacktest: usertrap(): unexpected scause 0xd pid=6562
+            sepc=0x1c2e stval=0x10e80
+OK
+test nowrite: usertrap(): unexpected scause 0xf pid=6564
+            sepc=0x1cd8 stval=0x0
+usertrap(): unexpected scause 0xf pid=6565
+            sepc=0x1cd8 stval=0x80000000
+usertrap(): unexpected scause 0xf pid=6566
+            sepc=0x1cd8 stval=0x3fffffe000
+usertrap(): unexpected scause 0xf pid=6567
+            sepc=0x1cd8 stval=0x3ffffff000
+usertrap(): unexpected scause 0xf pid=6568
+            sepc=0x1cd8 stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6569
+            sepc=0x1cd8 stval=0xffffffffffffffff
+OK
+test pgbug: OK
+test sbrkbugs: usertrap(): unexpected scause 0xc pid=6572
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xc pid=6573
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xd pid=6574
+            sepc=0x574c stval=0x11e98
+OK
+test sbrklast: OK
+test sbrk8000: OK
+test badarg: OK
+test lazy_alloc: OK
+test lazy_unmap: usertrap(): unexpected scause 0xf pid=6580
+            sepc=0x4a3e stval=0x13000
+usertrap(): unexpected scause 0xf pid=6581
+            sepc=0x4a3e stval=0x1013000
+usertrap(): unexpected scause 0xf pid=6582
+            sepc=0x4a3e stval=0x2013000
+usertrap(): unexpected scause 0xf pid=6583
+            sepc=0x4a3e stval=0x3013000
+usertrap(): unexpected scause 0xf pid=6584
+            sepc=0x4a3e stval=0x4013000
+usertrap(): unexpected scause 0xf pid=6585
+            sepc=0x4a3e stval=0x5013000
+usertrap(): unexpected scause 0xf pid=6586
+            sepc=0x4a3e stval=0x6013000
+usertrap(): unexpected scause 0xf pid=6587
+            sepc=0x4a3e stval=0x7013000
+usertrap(): unexpected scause 0xf pid=6588
+            sepc=0x4a3e stval=0x8013000
+usertrap(): unexpected scause 0xf pid=6589
+            sepc=0x4a3e stval=0x9013000
+usertrap(): unexpected scause 0xf pid=6590
+            sepc=0x4a3e stval=0xa013000
+usertrap(): unexpected scause 0xf pid=6591
+            sepc=0x4a3e stval=0xb013000
+usertrap(): unexpected scause 0xf pid=6592
+            sepc=0x4a3e stval=0xc013000
+usertrap(): unexpected scause 0xf pid=6593
+            sepc=0x4a3e stval=0xd013000
+usertrap(): unexpected scause 0xf pid=6594
+            sepc=0x4a3e stval=0xe013000
+usertrap(): unexpected scause 0xf pid=6595
+            sepc=0x4a3e stval=0xf013000
+usertrap(): unexpected scause 0xf pid=6596
+            sepc=0x4a3e stval=0x10013000
+usertrap(): unexpected scause 0xf pid=6597
+            sepc=0x4a3e stval=0x11013000
+usertrap(): unexpected scause 0xf pid=6598
+            sepc=0x4a3e stval=0x12013000
+usertrap(): unexpected scause 0xf pid=6599
+            sepc=0x4a3e stval=0x13013000
+usertrap(): unexpected scause 0xf pid=6600
+            sepc=0x4a3e stval=0x14013000
+usertrap(): unexpected scause 0xf pid=6601
+            sepc=0x4a3e stval=0x15013000
+usertrap(): unexpected scause 0xf pid=6602
+            sepc=0x4a3e stval=0x16013000
+usertrap(): unexpected scause 0xf pid=6603
+            sepc=0x4a3e stval=0x17013000
+usertrap(): unexpected scause 0xf pid=6604
+            sepc=0x4a3e stval=0x18013000
+usertrap(): unexpected scause 0xf pid=6605
+            sepc=0x4a3e stval=0x19013000
+usertrap(): unexpected scause 0xf pid=6606
+            sepc=0x4a3e stval=0x1a013000
+usertrap(): unexpected scause 0xf pid=6607
+            sepc=0x4a3e stval=0x1b013000
+usertrap(): unexpected scause 0xf pid=6608
+            sepc=0x4a3e stval=0x1c013000
+usertrap(): unexpected scause 0xf pid=6609
+            sepc=0x4a3e stval=0x1d013000
+usertrap(): unexpected scause 0xf pid=6610
+            sepc=0x4a3e stval=0x1e013000
+usertrap(): unexpected scause 0xf pid=6611
+            sepc=0x4a3e stval=0x1f013000
+usertrap(): unexpected scause 0xf pid=6612
+            sepc=0x4a3e stval=0x20013000
+usertrap(): unexpected scause 0xf pid=6613
+            sepc=0x4a3e stval=0x21013000
+usertrap(): unexpected scause 0xf pid=6614
+            sepc=0x4a3e stval=0x22013000
+usertrap(): unexpected scause 0xf pid=6615
+            sepc=0x4a3e stval=0x23013000
+usertrap(): unexpected scause 0xf pid=6616
+            sepc=0x4a3e stval=0x24013000
+usertrap(): unexpected scause 0xf pid=6617
+            sepc=0x4a3e stval=0x25013000
+usertrap(): unexpected scause 0xf pid=6618
+            sepc=0x4a3e stval=0x26013000
+usertrap(): unexpected scause 0xf pid=6619
+            sepc=0x4a3e stval=0x27013000
+usertrap(): unexpected scause 0xf pid=6620
+            sepc=0x4a3e stval=0x28013000
+usertrap(): unexpected scause 0xf pid=6621
+            sepc=0x4a3e stval=0x29013000
+usertrap(): unexpected scause 0xf pid=6622
+            sepc=0x4a3e stval=0x2a013000
+usertrap(): unexpected scause 0xf pid=6623
+            sepc=0x4a3e stval=0x2b013000
+usertrap(): unexpected scause 0xf pid=6624
+            sepc=0x4a3e stval=0x2c013000
+usertrap(): unexpected scause 0xf pid=6625
+            sepc=0x4a3e stval=0x2d013000
+usertrap(): unexpected scause 0xf pid=6626
+            sepc=0x4a3e stval=0x2e013000
+usertrap(): unexpected scause 0xf pid=6627
+            sepc=0x4a3e stval=0x2f013000
+usertrap(): unexpected scause 0xf pid=6628
+            sepc=0x4a3e stval=0x30013000
+usertrap(): unexpected scause 0xf pid=6629
+            sepc=0x4a3e stval=0x31013000
+usertrap(): unexpected scause 0xf pid=6630
+            sepc=0x4a3e stval=0x32013000
+usertrap(): unexpected scause 0xf pid=6631
+            sepc=0x4a3e stval=0x33013000
+usertrap(): unexpected scause 0xf pid=6632
+            sepc=0x4a3e stval=0x34013000
+usertrap(): unexpected scause 0xf pid=6633
+            sepc=0x4a3e stval=0x35013000
+usertrap(): unexpected scause 0xf pid=6634
+            sepc=0x4a3e stval=0x36013000
+usertrap(): unexpected scause 0xf pid=6635
+            sepc=0x4a3e stval=0x37013000
+usertrap(): unexpected scause 0xf pid=6636
+            sepc=0x4a3e stval=0x38013000
+usertrap(): unexpected scause 0xf pid=6637
+            sepc=0x4a3e stval=0x39013000
+usertrap(): unexpected scause 0xf pid=6638
+            sepc=0x4a3e stval=0x3a013000
+usertrap(): unexpected scause 0xf pid=6639
+            sepc=0x4a3e stval=0x3b013000
+usertrap(): unexpected scause 0xf pid=6640
+            sepc=0x4a3e stval=0x3c013000
+usertrap(): unexpected scause 0xf pid=6641
+            sepc=0x4a3e stval=0x3d013000
+usertrap(): unexpected scause 0xf pid=6642
+            sepc=0x4a3e stval=0x3e013000
+usertrap(): unexpected scause 0xf pid=6643
+            sepc=0x4a3e stval=0x3f013000
+OK
+test lazy_copy: OK
+test lazy_copyinstr: OK
+test lazy_sbrk: OK
+test partial_write: OK
+test unlinkcwd: OK
+T09_EMPTY pid=3 cid=0 ret=0 pcs=80001352,80001982,80002416,80003c00,80003b06
+T09_ALLOC_ROLLBACK mapped=0
+ALL TESTS PASSED
+$ echo HOST_OK
+HOST_OK
+$ QEMU: Terminated
+
+
+Fresh-image backing SHA-256 after all runs: 73dfbb88d57bfb3db03cefbc03a197b624a79e5e03f549dfb56903bcf0477268

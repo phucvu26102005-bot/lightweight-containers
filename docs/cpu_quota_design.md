@@ -239,3 +239,11 @@ Kết quả vượt mốc được ghi nhận để nhóm quyết định cách 
 ### Kiểm tra lại khi tích hợp lifecycle của SCRUM-98
 
 Trên upstream `d72e9d19`, cả 45 lượt đo đều hợp lệ. Đỉnh overshoot là 2.998.469 đơn vị runtime và 0/45 lượt vượt mốc tham chiếu D15. F3 trên bản tích hợp ghi peak 7 tick. Bản SCRUM-99 riêng chạy F3, hủy 6 container, xác nhận 7/7 slot trống và chạy lại F3 thành công. [Ma trận overshoot](week5_handoff_files/SCRUM-99_integration_overshoot.txt) · [Regression F3 và lifecycle](week5_handoff_files/SCRUM-99_integration_regression.txt)
+
+### 12.5. Kiểm chứng cuối SCRUM-105
+
+Trên nhánh `scrum-99-100` tại HEAD `440141a`, bản chuẩn và bản trace trùng SHA-256 với SCRUM-103. Ma trận mới có **45/45 lượt hợp lệ**, min/max của các đỉnh theo lượt là **183.767–2.988.863** đơn vị runtime, **0/45 lượt** và **0/561 mẫu** vượt mốc 3.000.000. Các mẫu gồm phần đuôi mỗi lượt. Mỗi cấu hình chạy trên QEMU 3 hart với một ảnh đĩa riêng. [Ma trận và transcript](week6_handoff_files/T12_cpu_final_validation.txt)
+
+Lượt lịch sử 3.001.321 của SCRUM-103 là quota 5/20, ba worker, lượt 3, chỉ số chu kỳ 5, với runtime đã hạch toán 8.001.321. Timestamp charge được đọc sau khi lấy khóa, các hart có thể cùng chạy những lát đã được duyệt trước khi chạm quota và phần lát ở chu kỳ cũ có thể bị bỏ tại reset. Trace theo chu kỳ xác nhận giá trị hạch toán, chưa quy được số vượt thêm 1.321 cho nguyên nhân cụ thể. Mốc D15 vẫn là tham chiếu theo timer danh định. Giá trị lớn nhất của mẫu chỉ mô tả các lượt đã đo và chưa tạo thành cận cứng. [Đối chiếu mã](week6_handoff_files/SCRUM-105_handoff.md#phân-tích-lần-vượt-mốc-trong-scrum-103)
+
+F3 hoàn tất sáu phiên độc lập với đỉnh lần lượt 7, 7, 6, 4, 6, 7 tick, trong ngưỡng 40 tick. Cả sáu phiên hoàn tất và dọn sạch tài nguyên. Chỉ số F3 là độ trễ đầu-cuối của `fstat()`, gồm đường đi syscall và có thể gồm thời gian chờ khóa. T12 **PASS trong phạm vi soft quota**, scheduler giữ nguyên. [Log F3](week6_handoff_files/T12_sleeplock_final.txt)
