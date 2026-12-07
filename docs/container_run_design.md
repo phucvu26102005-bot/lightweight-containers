@@ -5,7 +5,9 @@
 `container-run` là công cụ tiện ích user-space chạy từ shell xv6 (trên container 0 / host), cho phép:
 - Tạo mới và cấu hình giới hạn tài nguyên cho lightweight container (`cont_create`, `cont_setroot`, `cont_set_cpu`, `cont_set_mem`).
 - Khởi chạy một chương trình cô lập bên trong container thông qua cơ chế `fork` và `cont_enter` an toàn.
-- Hỗ trợ chạy tiếp chương trình trong container đã tạo sẵn (`-i`) và liệt kê trạng thái các slot container (`-l`) nhằm tối ưu hoá việc sử dụng 7 slot container của hệ thống.
+- Hỗ trợ chạy tiếp chương trình trong container đã tạo sẵn (`-i`), liệt kê slot (`-l`), giữ container (`-k`), và hủy hoặc tái sử dụng slot (`-d`, `cont_destroy`).
+
+> Tài liệu này giữ lại mô tả thiết kế ban đầu. Với giao diện và hành vi hiện hành, xem [hướng dẫn `container-run`](container_run_guide.md) và [thiết kế vòng đời container](container_lifecycle_design.md).
 
 ---
 
@@ -19,7 +21,7 @@ Dựa trên mã nguồn hiện tại tại HEAD (sau khi đã tích hợp SCRUM-
 5. **Giới hạn xv6:**
    - Tên binary tối đa 14 ký tự (`DIRSIZ` trong `fs.h`). `container-run` có độ dài 13 ký tự, hoàn toàn hợp lệ.
    - Số đối số tối đa `MAXARG = 32`.
-   - Bảng `containers[]` có 8 slot (slot 0 là host, 1..7 cho container). Hệ thống **không có syscall `cont_destroy`**; mỗi container tạo ra sẽ chiếm 1 slot cho đến khi reboot.
+   - Bảng `containers[]` có 8 slot (slot 0 là host, 1..7 cho container). `cont_destroy(id)` hủy container active khi `proc_count == 0` và `pages_used == 0`, giải phóng slot để tái sử dụng.
    - Thao tác `cont_enter` là một chiều: tiến trình con sau khi vào container sẽ không thể quay về host và mất quyền quản trị. Tiến trình cha (shell host) **tuyệt đối không được gọi `cont_enter`**.
 
 ---
@@ -119,6 +121,7 @@ flowchart TD
     - **Tuyệt đối không gọi `cont_enter`**.
 - **Bước 6: Thu hồi & Báo cáo:**
   - Tiến trình cha gọi `wait(&status)`.
+  - Mặc định, launcher chờ tối đa khoảng 10 tick cho container rỗng rồi gọi `cont_destroy()`. `-k` giữ container; `-d <id>` hủy thủ công. Không hủy khi còn tiến trình hoặc trang được hạch toán.
   - Nếu có `-v`, gọi `cont_info` để in tài nguyên đã dùng (ticks CPU, số trang RAM).
   - Thoát với mã lỗi tương ứng trạng thái của tiến trình con.
 
