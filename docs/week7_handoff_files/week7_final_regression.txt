@@ -1,0 +1,4568 @@
+SCRUM-110 — Giai đoạn B — 07/12/2026 (UTC+7)
+Nguồn xác nhận SCRUM-109: tin nhắn của người yêu cầu trong phiên giai đoạn B chuyển tiếp xác nhận của đồng đội rằng snapshot đã được rà soát và chấp thuận.
+SHA xác minh bằng git rev-parse --verify <SHA>^{commit}: 880c2158084dfae3f1f1048dc4f46c961f37f5cc
+Nhánh scrum-99-100, HEAD trùng SHA; diff stage rỗng; diff tracked trước khi chạy chỉ là một dòng tài liệu SCRUM-64; hai log preliminary chưa được theo dõi.
+Mã được xuất bằng git archive vào /tmp/scrum110-b.ePh4pc. Diff có sẵn và hash hai log preliminary được kiểm tra trước khi ghi bàn giao.
+QEMU RISC-V virt, BIOS none, 3 hart, 128 MiB, virtio, filesystem 4.000 block, trang 4.096 byte. Mỗi boot dùng bản sao fs.img riêng.
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0
+Bản chuẩn: make -j4 CPUS=3 kernel/kernel fs.img.
+Bản trace CPU: make -j4 CPUS=3 CPU_OVERSHOOT_TRACE=1 kernel/kernel fs.img.
+Bản giải mã T09: áp dụng diff chẩn đoán được lưu ở giai đoạn A vào bản sao riêng trong /tmp rồi build bằng lệnh chuẩn. ELF dùng để giải mã stack. Các hash khớp giai đoạn A.
+base/kernel/kernel adad8541572acd67286088c28c2001d67771871ca6a7e1099ea3e933221fcdb1
+base/fs.img 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+cpu/kernel/kernel 5df3b59151b624d25067eb013c5541d0dae18034269e431bab37aeb423751f8f
+cpu/fs.img 5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1
+oom/kernel/kernel a6c5cc7e6ab17472ba4336e1162735f1a9c7993a8a2ca361b1df06c942e7376c
+oom/fs.img 73dfbb88d57bfb3db03cefbc03a197b624a79e5e03f549dfb56903bcf0477268
+Các nhóm hồi quy, soak, ma trận CPU và usertests có một phần thời gian chạy đồng thời trên host. Ma trận CPU chạy tối đa sáu QEMU của ma trận chính thức đồng thời, trên 9 boot riêng, mỗi boot đo 5 lượt nối tiếp.
+
+Mã | Kết quả | Bằng chứng
+T01 | PASS | Khởi động 3 hart, shell, test_sysinfo và HOST_OK.
+T02 | PASS | hello và thông báo syscall.
+T03 | PASS | pidns_test không có lỗi.
+T04 | PASS | ctest từ chối fork thứ ba khi count=3, max=3.
+T05 | PASS | ctest thu hồi về count=1 và fork lại thành công.
+T06 | PASS | forkbombtest chạm quota, host tiếp tục chạy và thu hồi tài nguyên.
+T07 | PASS | memquotatest kiểm accounting eager/lazy và thu hồi.
+T08 | PASS | memquotatest kiểm từ chối cấp phát, fork, exec, entry vượt quota.
+T09 | PASS | memquotatest và 12/12 lượt CONTROL/QUOTA/WATCHDOG mới. Physical OOM đạt theo bằng chứng đối chiếu.
+T10 | PASS | cputest kiểm quota 5/20 và workload đối chứng.
+T11 | PASS | cputest báo zero_windows=0 qua 10 cửa sổ.
+T12 | PASS (soft quota) | F3, cpulocktest, cpusafetytest, cpuisotest và ma trận CPU.
+T13 | PASS | setupc1, roottest, chroottest /c1 và ptest_neg.
+T14 | PASS | multi_ctest kiểm PID/root/quota độc lập và thu hồi.
+T15 | PASS | lifetest đạt tám kiểm tra, gồm 100 chu kỳ create/enter/exit/destroy.
+T16 | PASS | usertests -q báo ALL TESTS PASSED và HOST_OK.
+Bổ sung | PASS | forktest và fdprobe launch closed.
+Tổng T01–T16: 16/16 PASS, bằng giai đoạn A.
+Lần đầu T13, bộ chạy tìm nhầm token CHROOT khi guest đã báo chroot và chdir thành công. Đã sửa điều kiện trong /tmp, chạy lại toàn bộ T13 trên ảnh mới và lưu cả hai transcript.
+
+=== T09 Physical OOM ===
+Nguồn: docs/week6_handoff_files/T09_physical_oom_validation.txt và docs/week7_handoff_files/SCRUM-110_preliminary_regression.txt.
+Bằng chứng đã lưu của SCRUM-104 và giai đoạn A đều đạt 12/12 lượt Physical OOM, mỗi ca M01–M04 đạt 3/3. Bộ xác minh được chạy lại trên cả hai bộ transcript. Verify.py của SCRUM-104 kiểm đúng PID worker và CID, duy nhất một lần allocator trả 0, stack qua addr2line, rollback, B0/B4, bộ đếm về 0 sau reap, RAM, process slots và HOST_OK. Giai đoạn B dùng bằng chứng đã lưu. Soak chạy CONTROL và QUOTA.
+a6c5cc7e6ab17472ba4336e1162735f1a9c7993a8a2ca361b1df06c942e7376c  kernel/kernel
+73dfbb88d57bfb3db03cefbc03a197b624a79e5e03f549dfb56903bcf0477268  fs.img
+SCRUM-104
+M01-1 PID 9 CID 3, allocator event and counters corroborated
+M01-2 PID 9 CID 3, allocator event and counters corroborated
+M01-3 PID 9 CID 3, allocator event and counters corroborated
+M02-1 PID 10 CID 3, allocator event and counters corroborated
+M02-2 PID 10 CID 3, allocator event and counters corroborated
+M02-3 PID 10 CID 3, allocator event and counters corroborated
+M03-1 PID 9 CID 3, allocator event and counters corroborated
+M03-2 PID 9 CID 3, allocator event and counters corroborated
+M03-3 PID 9 CID 3, allocator event and counters corroborated
+M04-1 PID 9 CID 3, allocator event and counters corroborated
+M04-2 PID 9 CID 3, allocator event and counters corroborated
+M04-3 PID 9 CID 3, allocator event and counters corroborated
+Giai-doan-A
+M01-1 PID 9 CID 3, allocator event and counters corroborated
+M01-2 PID 9 CID 3, allocator event and counters corroborated
+M01-3 PID 9 CID 3, allocator event and counters corroborated
+M02-1 PID 10 CID 3, allocator event and counters corroborated
+M02-2 PID 10 CID 3, allocator event and counters corroborated
+M02-3 PID 10 CID 3, allocator event and counters corroborated
+M03-1 PID 9 CID 3, allocator event and counters corroborated
+M03-2 PID 9 CID 3, allocator event and counters corroborated
+M03-3 PID 9 CID 3, allocator event and counters corroborated
+M04-1 PID 9 CID 3, allocator event and counters corroborated
+M04-2 PID 9 CID 3, allocator event and counters corroborated
+M04-3 PID 9 CID 3, allocator event and counters corroborated
+
+
+=== T12 soft quota ===
+F3 6/6, đỉnh 5 tick trong ngưỡng 40 tick. Ma trận CPU 45/45 lượt hợp lệ, đỉnh 3.006.169, 2/45 lượt và 2/559 mẫu vượt D15.
+T12 đạt trong phạm vi soft quota. D15 3.000.000 đơn vị CSR time là mốc tham chiếu thực nghiệm. Cận cứng chưa được chứng minh.
+Giai đoạn A có 1/45 lượt và 1/560 mẫu vượt D15. Quota 10/20, 3 worker, lượt 2, chu kỳ chỉ số 0 ghi runtime 13.005.869 và overshoot 3.005.869.
+Quota | Worker | Lượt hợp lệ | Đỉnh | Lượt vượt | Mẫu vượt | Tổng mẫu
+2/20 | 1 | 5 | 805296 | 0 | 0 | 65
+2/20 | 2 | 5 | 1944872 | 0 | 0 | 65
+2/20 | 3 | 5 | 3006169 | 2 | 2 | 65
+5/20 | 1 | 5 | 570505 | 0 | 0 | 60
+5/20 | 2 | 5 | 1619948 | 0 | 0 | 60
+5/20 | 3 | 5 | 2820062 | 0 | 0 | 64
+10/20 | 1 | 5 | 999203 | 0 | 0 | 60
+10/20 | 2 | 5 | 1867337 | 0 | 0 | 60
+10/20 | 3 | 5 | 2617228 | 0 | 0 | 60
+- Quota 2/20, 3 worker, lượt 1, chu kỳ 1, runtime 5.003.947, overshoot 3.003.947.
+- Quota 2/20, 3 worker, lượt 5, chu kỳ 0, runtime 5.006.169, overshoot 3.006.169.
+Đợt CPU đầu dùng nhầm baseline RAM bản chuẩn. Khi khởi chạy lại, hai bộ chạy còn dùng trùng tên ảnh đĩa và log. Ma trận chính thức được chuyển sang thư mục riêng. Các log thử đọc được được giữ ở cuối tệp, ngoài thống kê 45 lượt. Bản trace khởi động với 133.246.976 byte như giai đoạn A. Ma trận chính thức đo baseline trên từng boot trace, xác nhận 5 descriptor rỗng, hủy chúng và kiểm lại đủ slot, RAM và HOST_OK.
+Các mẫu đọc được từ các log chạy thử đều nằm trong mốc D15.
+
+=== Console T01-T02 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T01-T02.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ hello
+kernel: hello() called by pid 4 (running in kernel)
+NguyenAnhTuan_20233698 hello
+ Task 1 week 1
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T03 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T03.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T04-T05 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T04-T05.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 1
+Container 1: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 1: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T06 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T06.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=3
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=8
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=13
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=18
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=23
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=28
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=33
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=38
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=43
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=48
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=53
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=58
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=63
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=68
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=73
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T07-T09 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T07-T09.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Created lausertrap(): unexpected scause 0xzf pid=y7
+            sepc=0x 558 stval=0x1b000
+allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T10-T11 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T10-T11.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+cont_info before workload: id=1 period=20 quota=5 used=0
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 23
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 43
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 63
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 83
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 103
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 123
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 143
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 163
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 183
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 203
+cont_info during workload: id=1 period=20 quota=5 used=0
+A window 1 (20 ticks): 9433000 iterations
+A window 2 (20 ticks): 8976000 iterations
+A window 3 (20 ticks): 8780000 iterations
+A window 4 (20 ticks): 7076000 iterations
+A window 5 (20 ticks): 7199000 iterations
+A window 6 (20 ticks): 8685000 iterations
+A window 7 (20 ticks): 8820000 iterations
+A window 8 (20 ticks): 10760000 iterations
+A window 9 (20 ticks): 8147000 iterations
+A window 10 (20 ticks): 8832000 iterations
+RESULT: container A iterations=86708000 zero_windows=0
+RESULT: host B iterations=360480000
+cont_info after workload: id=1 period=20 quota=5 used=0
+=== CPU QUOTA TEST PASS ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console F3 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/F3.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusleeptest
+F3_CONFIG period=20 trials=3 samples=4 bytes=274432 limit=40
+F3_TRIAL quota=0 trial=1 id=1 host=3 holder=4 inode=52
+F3_SAMPLE quota=0 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=0 trial=1 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=0 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=2 id=2 host=3 holder=5 inode=52
+F3_SAMPLE quota=0 trial=2 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=2 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=0 trial=2 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=0 trial=3 id=3 host=3 holder=6 inode=52
+F3_SAMPLE quota=0 trial=3 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=3 shared=2 control=0 ok=1
+F3_SAMPLE quota=0 trial=3 sample=4 shared=2 control=0 ok=1
+F3_RESULT quota=0 trial=3 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=1 id=4 host=3 holder=7 inode=52
+F3_SAMPLE quota=1 trial=1 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=1 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=1 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=2 id=5 host=3 holder=8 inode=52
+F3_SAMPLE quota=1 trial=2 sample=1 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=2 shared=4 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=3 shared=5 control=0 ok=1
+F3_SAMPLE quota=1 trial=2 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=2 peak=5 over40=0 cleanup=1 status=COMPLETE
+F3_TRIAL quota=1 trial=3 id=6 host=3 holder=9 inode=52
+F3_SAMPLE quota=1 trial=3 sample=1 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=2 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=3 shared=3 control=0 ok=1
+F3_SAMPLE quota=1 trial=3 sample=4 shared=3 control=0 ok=1
+F3_RESULT quota=1 trial=3 peak=3 over40=0 cleanup=1 status=COMPLETE
+F3_DONE failures=0 peak=5 files_cleanup=1
+$ echo HOST_OK
+HOST_OK
+$ F3_FINAL 6/6 peak=5
+
+KẾT QUẢ: PASS
+
+=== Console cpulocktest ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpulocktest.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpulocktest
+=== SCRUM-95 CPU LOCK TEST ===
+LOCK_RESULT: worker=B rounds=100 elapsed=13 ticks
+PASS: worker 5 completed
+LOCK_RESULT: worker=A rounds=100 elapsed=202 ticks
+PASS: worker 4 completed
+=== CPU LOCK TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console cpusafetytest ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpusafetytest.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpusafetytest
+=== SCRUM-95 CPU SAFETY TEST ===
+
+[CPU-S01] Short-burst workload
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=170008 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=279669 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=136206 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=197177 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=79679 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=162687 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=55478 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=143361 proc=4
+CPU_SAMPLE: id=1 quota=5 used=0 runtime=90632 proc=4
+CPU_RESULT: quota=5 burst=1 workers=3 iterations=1500000
+CPU_CASE: PASS
+
+[CPU-S02] Multi-worker shared quota
+CPU_SAMPLE: id=2 quota=5 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7022473 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7022473 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6012367 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6012367 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6016576 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6016576 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6010960 proc=4
+CPU_SAMPLE: id=2 quota=5 used=6 runtime=6010960 proc=4
+CPU_SAMPLE: id=2 quota=5 used=7 runtime=7426462 proc=4
+CPU_RESULT: quota=5 burst=0 workers=3 iterations=149280000
+CPU_CASE: PASS
+
+[CPU-S02] Unlimited CPU reference
+CPU_SAMPLE: id=3 quota=0 used=0 runtime=0 proc=0
+CPU_SAMPLE: id=3 quota=0 used=28 runtime=28022117 proc=4
+CPU_SAMPLE: id=3 quota=0 used=57 runtime=57854497 proc=4
+CPU_SAMPLE: id=3 quota=0 used=28 runtime=28651304 proc=4
+CPU_SAMPLE: id=3 quota=0 used=58 runtime=58506079 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29049521 proc=4
+CPU_SAMPLE: id=3 quota=0 used=58 runtime=58806208 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29189531 proc=4
+CPU_SAMPLE: id=3 quota=0 used=58 runtime=58928998 proc=4
+CPU_SAMPLE: id=3 quota=0 used=29 runtime=29256837 proc=4
+CPU_RESULT: quota=0 burst=0 workers=3 iterations=1192180000
+CPU_CASE: PASS
+
+=== CPU SAFETY TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console cpuisotest ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpuisotest.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ cpuisotest
+=== CPU CONTAINER ISOLATION TEST ===
+ISOLATION_RESULT: A quota=2 iterations=90320000
+ISOLATION_RESULT: B quota=10 iterations=512245000
+PASS: higher-quota worker made more progress
+PASS: independent quotas and resource recovery
+=== CPU ISOLATION TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T13 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T13.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ chroottest /c1
+Changing root to: /c1
+chroot succeeded
+chdir to new root succeeded
+$ ptest_neg
+=== CONTAINER PERMISSION TEST ===
+PASS: host chroot rejects regular file
+PASS: host chroot rejects missing path
+PASS: cont_info rejects negative id
+PASS: cont_info rejects out-of-range id
+PASS: host cont_info works
+PASS: host may enter the current host container
+PASS: same-container enter does not change process count
+PASS: host can create a container
+PASS: new container info is available
+PASS: host cannot enter a container without a root
+PASS: rejected rootless entry does not reserve a process slot
+PASS: host container root cannot be configured
+PASS: host can configure a root before entry
+PASS: host can enter the new container
+PASS: container cannot create a container
+PASS: container cannot enter host
+PASS: container cannot enter another container
+PASS: container cannot chroot
+PASS: container cannot set a root
+PASS: container cannot set CPU quota
+PASS: container cannot set memory quota
+PASS: cont_info remains available inside container
+PASS: cont_info for host remains available inside container
+=== PERMISSION TEST FINISHED: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T14 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T14.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ multi_ctest
+=== T14 MULTI-CONTAINER TEST ===
+CCOONTNATIANIENERR_READY:_ RBE AiDdY=:2  Ap iidd==1
+1P ApSiSd:= 1n
+amPeAsSpSa:c en almeeasdpear cPeI Dl e1a
+der PID PA1S
+S: corrPeAcStS :p rciovrarteec tr oporti vmaatrek erro
+ot mPaArSkSe:r 
+othePrA ScSo:n toatheirn ecro nptraiivnateer f priilvea bltoec kfeidl
+e blPoAcSkSe:d 
+hostP AfSiSl:e  hbolsotc kfeidl
+e bloPcAkSedS: 
+parenPtA SSt:r apvaerresnatl b ltorcakveedr
+sal PbAlSoSc:k ecdr
+oss-rooPtA StSr:a vcerrossasl- rbolootc kterda
+versal bPlAoScSked:
+ cwd remPaAiSnSs :i ncswidd er ermoaoitn
+s inside root
+PASS: both containers ready
+PASS: two containers active simultaneously
+PASSP:A SrSe:l eiansPdeepA ebnSodteSnth  qwuoortkal ocaod:sn
+fiMgU LuiTnrIda_eSpAtMeiPnoLnE
+: dAe PpnrAoScS=:1t  pagesm=emory5   Bc hparqoucor=ge1d  ptaog ecsu=r5re
+nttaH O ScTo_nPfRiOgGuRrEcSoSn:t atiincer
+PkAa=t9SS
+:i omne
+moPry shArSiSn:k  msemory charged to current container
+PASS: memory shrink succeeded
+PASS: memory accounting recovered
+PASS: allocation above memory quota rejected
+PASS: process quota enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=19
+ucceeded
+PASS: memory accounting recovered
+PASS: allocation above memory quota rejected
+PASS: process quota enforced
+PASS: container reached its own process limit
+PASS: child processes reclaimed
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=29
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=39
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=49
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=59
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=69
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=79
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=89
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=99
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=109
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=119
+PASS: CPU workload made progress
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=129
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=139
+MULTI_SAMPLE: A proc=1 pages=5 B proc=1 pages=5
+HOST_PROGRESS: tick=149
+MULTI_RESULT: A iterations=39510000
+MULTI_RESULT: B iterations=216110000
+PASS: both CPU workloads completed
+PASS: both containers fully reclaimed
+PASS: host filesystem remains accessible
+PASS: container A root reference released
+PASS: container B root reference released
+=== T14 MULTI-CONTAINER TEST: 0 failures ===
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T15 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T15.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T16 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T16.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ usertests -q
+usertests starting
+test copyin: OK
+test copyout: OK
+test copyinstr1: OK
+test copyinstr2: OK
+test copyinstr3: OK
+test rwsbrk: OK
+test truncate1: OK
+test truncate2: OK
+test truncate3: OK
+test openiput: OK
+test exitiput: OK
+test iput: OK
+test opentest: OK
+test writetest: OK
+test writebig: OK
+test createtest: OK
+test dirtest: OK
+test exectest: OK
+test pipe1: OK
+test killstatus: OK
+test killzero: OK
+test preempt: kill... wait... OK
+test exitwait: OK
+test reparent: OK
+test twochildren: OK
+test forkfork: OK
+test forkforkfork: OK
+test reparent2: OK
+test mem: OK
+test sharedfd: OK
+test fourfiles: OK
+test createdelete: OK
+test unlinkread: OK
+test linktest: OK
+test concreate: OK
+test linkunlink: OK
+test subdir: OK
+test bigwrite: OK
+test bigfile: OK
+test fourteen: OK
+test rmdot: OK
+test dirfile: OK
+test iref: OK
+test forktest: OK
+test sbrkbasic: OK
+test sbrkmuch: OK
+test kernmem: usertrap(): unexpected scause 0xd pid=6476
+            sepc=0x1b44 stval=0x80000000
+usertrap(): unexpected scause 0xd pid=6477
+            sepc=0x1b44 stval=0x8000c350
+usertrap(): unexpected scause 0xd pid=6478
+            sepc=0x1b44 stval=0x800186a0
+usertrap(): unexpected scause 0xd pid=6479
+            sepc=0x1b44 stval=0x800249f0
+usertrap(): unexpected scause 0xd pid=6480
+            sepc=0x1b44 stval=0x80030d40
+usertrap(): unexpected scause 0xd pid=6481
+            sepc=0x1b44 stval=0x8003d090
+usertrap(): unexpected scause 0xd pid=6482
+            sepc=0x1b44 stval=0x800493e0
+usertrap(): unexpected scause 0xd pid=6483
+            sepc=0x1b44 stval=0x80055730
+usertrap(): unexpected scause 0xd pid=6484
+            sepc=0x1b44 stval=0x80061a80
+usertrap(): unexpected scause 0xd pid=6485
+            sepc=0x1b44 stval=0x8006ddd0
+usertrap(): unexpected scause 0xd pid=6486
+            sepc=0x1b44 stval=0x8007a120
+usertrap(): unexpected scause 0xd pid=6487
+            sepc=0x1b44 stval=0x80086470
+usertrap(): unexpected scause 0xd pid=6488
+            sepc=0x1b44 stval=0x800927c0
+usertrap(): unexpected scause 0xd pid=6489
+            sepc=0x1b44 stval=0x8009eb10
+usertrap(): unexpected scause 0xd pid=6490
+            sepc=0x1b44 stval=0x800aae60
+usertrap(): unexpected scause 0xd pid=6491
+            sepc=0x1b44 stval=0x800b71b0
+usertrap(): unexpected scause 0xd pid=6492
+            sepc=0x1b44 stval=0x800c3500
+usertrap(): unexpected scause 0xd pid=6493
+            sepc=0x1b44 stval=0x800cf850
+usertrap(): unexpected scause 0xd pid=6494
+            sepc=0x1b44 stval=0x800dbba0
+usertrap(): unexpected scause 0xd pid=6495
+            sepc=0x1b44 stval=0x800e7ef0
+usertrap(): unexpected scause 0xd pid=6496
+            sepc=0x1b44 stval=0x800f4240
+usertrap(): unexpected scause 0xd pid=6497
+            sepc=0x1b44 stval=0x80100590
+usertrap(): unexpected scause 0xd pid=6498
+            sepc=0x1b44 stval=0x8010c8e0
+usertrap(): unexpected scause 0xd pid=6499
+            sepc=0x1b44 stval=0x80118c30
+usertrap(): unexpected scause 0xd pid=6500
+            sepc=0x1b44 stval=0x80124f80
+usertrap(): unexpected scause 0xd pid=6501
+            sepc=0x1b44 stval=0x801312d0
+usertrap(): unexpected scause 0xd pid=6502
+            sepc=0x1b44 stval=0x8013d620
+usertrap(): unexpected scause 0xd pid=6503
+            sepc=0x1b44 stval=0x80149970
+usertrap(): unexpected scause 0xd pid=6504
+            sepc=0x1b44 stval=0x80155cc0
+usertrap(): unexpected scause 0xd pid=6505
+            sepc=0x1b44 stval=0x80162010
+usertrap(): unexpected scause 0xd pid=6506
+            sepc=0x1b44 stval=0x8016e360
+usertrap(): unexpected scause 0xd pid=6507
+            sepc=0x1b44 stval=0x8017a6b0
+usertrap(): unexpected scause 0xd pid=6508
+            sepc=0x1b44 stval=0x80186a00
+usertrap(): unexpected scause 0xd pid=6509
+            sepc=0x1b44 stval=0x80192d50
+usertrap(): unexpected scause 0xd pid=6510
+            sepc=0x1b44 stval=0x8019f0a0
+usertrap(): unexpected scause 0xd pid=6511
+            sepc=0x1b44 stval=0x801ab3f0
+usertrap(): unexpected scause 0xd pid=6512
+            sepc=0x1b44 stval=0x801b7740
+usertrap(): unexpected scause 0xd pid=6513
+            sepc=0x1b44 stval=0x801c3a90
+usertrap(): unexpected scause 0xd pid=6514
+            sepc=0x1b44 stval=0x801cfde0
+usertrap(): unexpected scause 0xd pid=6515
+            sepc=0x1b44 stval=0x801dc130
+OK
+test MAXVAplus: usertrap(): unexpected scause 0xf pid=6517
+            sepc=0x1bda stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6518
+            sepc=0x1bda stval=0x8000000000
+usertrap(): unexpected scause 0xf pid=6519
+            sepc=0x1bda stval=0x10000000000
+usertrap(): unexpected scause 0xf pid=6520
+            sepc=0x1bda stval=0x20000000000
+usertrap(): unexpected scause 0xf pid=6521
+            sepc=0x1bda stval=0x40000000000
+usertrap(): unexpected scause 0xf pid=6522
+            sepc=0x1bda stval=0x80000000000
+usertrap(): unexpected scause 0xf pid=6523
+            sepc=0x1bda stval=0x100000000000
+usertrap(): unexpected scause 0xf pid=6524
+            sepc=0x1bda stval=0x200000000000
+usertrap(): unexpected scause 0xf pid=6525
+            sepc=0x1bda stval=0x400000000000
+usertrap(): unexpected scause 0xf pid=6526
+            sepc=0x1bda stval=0x800000000000
+usertrap(): unexpected scause 0xf pid=6527
+            sepc=0x1bda stval=0x1000000000000
+usertrap(): unexpected scause 0xf pid=6528
+            sepc=0x1bda stval=0x2000000000000
+usertrap(): unexpected scause 0xf pid=6529
+            sepc=0x1bda stval=0x4000000000000
+usertrap(): unexpected scause 0xf pid=6530
+            sepc=0x1bda stval=0x8000000000000
+usertrap(): unexpected scause 0xf pid=6531
+            sepc=0x1bda stval=0x10000000000000
+usertrap(): unexpected scause 0xf pid=6532
+            sepc=0x1bda stval=0x20000000000000
+usertrap(): unexpected scause 0xf pid=6533
+            sepc=0x1bda stval=0x40000000000000
+usertrap(): unexpected scause 0xf pid=6534
+            sepc=0x1bda stval=0x80000000000000
+usertrap(): unexpected scause 0xf pid=6535
+            sepc=0x1bda stval=0x100000000000000
+usertrap(): unexpected scause 0xf pid=6536
+            sepc=0x1bda stval=0x200000000000000
+usertrap(): unexpected scause 0xf pid=6537
+            sepc=0x1bda stval=0x400000000000000
+usertrap(): unexpected scause 0xf pid=6538
+            sepc=0x1bda stval=0x800000000000000
+usertrap(): unexpected scause 0xf pid=6539
+            sepc=0x1bda stval=0x1000000000000000
+usertrap(): unexpected scause 0xf pid=6540
+            sepc=0x1bda stval=0x2000000000000000
+usertrap(): unexpected scause 0xf pid=6541
+            sepc=0x1bda stval=0x4000000000000000
+usertrap(): unexpected scause 0xf pid=6542
+            sepc=0x1bda stval=0x8000000000000000
+OK
+test sbrkfail: OK
+test sbrkarg: OK
+test validatetest: OK
+test bsstest: OK
+test bigargtest: OK
+test argptest: OK
+test stacktest: usertrap(): unexpected scause 0xd pid=6562
+            sepc=0x1c2e stval=0x10e80
+OK
+test nowrite: usertrap(): unexpected scause 0xf pid=6564
+            sepc=0x1cd8 stval=0x0
+usertrap(): unexpected scause 0xf pid=6565
+            sepc=0x1cd8 stval=0x80000000
+usertrap(): unexpected scause 0xf pid=6566
+            sepc=0x1cd8 stval=0x3fffffe000
+usertrap(): unexpected scause 0xf pid=6567
+            sepc=0x1cd8 stval=0x3ffffff000
+usertrap(): unexpected scause 0xf pid=6568
+            sepc=0x1cd8 stval=0x4000000000
+usertrap(): unexpected scause 0xf pid=6569
+            sepc=0x1cd8 stval=0xffffffffffffffff
+OK
+test pgbug: OK
+test sbrkbugs: usertrap(): unexpected scause 0xc pid=6572
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xc pid=6573
+            sepc=0x5800 stval=0x5800
+usertrap(): unexpected scause 0xd pid=6574
+            sepc=0x574c stval=0x11e98
+OK
+test sbrklast: OK
+test sbrk8000: OK
+test badarg: OK
+test lazy_alloc: OK
+test lazy_unmap: usertrap(): unexpected scause 0xf pid=6580
+            sepc=0x4a3e stval=0x13000
+usertrap(): unexpected scause 0xf pid=6581
+            sepc=0x4a3e stval=0x1013000
+usertrap(): unexpected scause 0xf pid=6582
+            sepc=0x4a3e stval=0x2013000
+usertrap(): unexpected scause 0xf pid=6583
+            sepc=0x4a3e stval=0x3013000
+usertrap(): unexpected scause 0xf pid=6584
+            sepc=0x4a3e stval=0x4013000
+usertrap(): unexpected scause 0xf pid=6585
+            sepc=0x4a3e stval=0x5013000
+usertrap(): unexpected scause 0xf pid=6586
+            sepc=0x4a3e stval=0x6013000
+usertrap(): unexpected scause 0xf pid=6587
+            sepc=0x4a3e stval=0x7013000
+usertrap(): unexpected scause 0xf pid=6588
+            sepc=0x4a3e stval=0x8013000
+usertrap(): unexpected scause 0xf pid=6589
+            sepc=0x4a3e stval=0x9013000
+usertrap(): unexpected scause 0xf pid=6590
+            sepc=0x4a3e stval=0xa013000
+usertrap(): unexpected scause 0xf pid=6591
+            sepc=0x4a3e stval=0xb013000
+usertrap(): unexpected scause 0xf pid=6592
+            sepc=0x4a3e stval=0xc013000
+usertrap(): unexpected scause 0xf pid=6593
+            sepc=0x4a3e stval=0xd013000
+usertrap(): unexpected scause 0xf pid=6594
+            sepc=0x4a3e stval=0xe013000
+usertrap(): unexpected scause 0xf pid=6595
+            sepc=0x4a3e stval=0xf013000
+usertrap(): unexpected scause 0xf pid=6596
+            sepc=0x4a3e stval=0x10013000
+usertrap(): unexpected scause 0xf pid=6597
+            sepc=0x4a3e stval=0x11013000
+usertrap(): unexpected scause 0xf pid=6598
+            sepc=0x4a3e stval=0x12013000
+usertrap(): unexpected scause 0xf pid=6599
+            sepc=0x4a3e stval=0x13013000
+usertrap(): unexpected scause 0xf pid=6600
+            sepc=0x4a3e stval=0x14013000
+usertrap(): unexpected scause 0xf pid=6601
+            sepc=0x4a3e stval=0x15013000
+usertrap(): unexpected scause 0xf pid=6602
+            sepc=0x4a3e stval=0x16013000
+usertrap(): unexpected scause 0xf pid=6603
+            sepc=0x4a3e stval=0x17013000
+usertrap(): unexpected scause 0xf pid=6604
+            sepc=0x4a3e stval=0x18013000
+usertrap(): unexpected scause 0xf pid=6605
+            sepc=0x4a3e stval=0x19013000
+usertrap(): unexpected scause 0xf pid=6606
+            sepc=0x4a3e stval=0x1a013000
+usertrap(): unexpected scause 0xf pid=6607
+            sepc=0x4a3e stval=0x1b013000
+usertrap(): unexpected scause 0xf pid=6608
+            sepc=0x4a3e stval=0x1c013000
+usertrap(): unexpected scause 0xf pid=6609
+            sepc=0x4a3e stval=0x1d013000
+usertrap(): unexpected scause 0xf pid=6610
+            sepc=0x4a3e stval=0x1e013000
+usertrap(): unexpected scause 0xf pid=6611
+            sepc=0x4a3e stval=0x1f013000
+usertrap(): unexpected scause 0xf pid=6612
+            sepc=0x4a3e stval=0x20013000
+usertrap(): unexpected scause 0xf pid=6613
+            sepc=0x4a3e stval=0x21013000
+usertrap(): unexpected scause 0xf pid=6614
+            sepc=0x4a3e stval=0x22013000
+usertrap(): unexpected scause 0xf pid=6615
+            sepc=0x4a3e stval=0x23013000
+usertrap(): unexpected scause 0xf pid=6616
+            sepc=0x4a3e stval=0x24013000
+usertrap(): unexpected scause 0xf pid=6617
+            sepc=0x4a3e stval=0x25013000
+usertrap(): unexpected scause 0xf pid=6618
+            sepc=0x4a3e stval=0x26013000
+usertrap(): unexpected scause 0xf pid=6619
+            sepc=0x4a3e stval=0x27013000
+usertrap(): unexpected scause 0xf pid=6620
+            sepc=0x4a3e stval=0x28013000
+usertrap(): unexpected scause 0xf pid=6621
+            sepc=0x4a3e stval=0x29013000
+usertrap(): unexpected scause 0xf pid=6622
+            sepc=0x4a3e stval=0x2a013000
+usertrap(): unexpected scause 0xf pid=6623
+            sepc=0x4a3e stval=0x2b013000
+usertrap(): unexpected scause 0xf pid=6624
+            sepc=0x4a3e stval=0x2c013000
+usertrap(): unexpected scause 0xf pid=6625
+            sepc=0x4a3e stval=0x2d013000
+usertrap(): unexpected scause 0xf pid=6626
+            sepc=0x4a3e stval=0x2e013000
+usertrap(): unexpected scause 0xf pid=6627
+            sepc=0x4a3e stval=0x2f013000
+usertrap(): unexpected scause 0xf pid=6628
+            sepc=0x4a3e stval=0x30013000
+usertrap(): unexpected scause 0xf pid=6629
+            sepc=0x4a3e stval=0x31013000
+usertrap(): unexpected scause 0xf pid=6630
+            sepc=0x4a3e stval=0x32013000
+usertrap(): unexpected scause 0xf pid=6631
+            sepc=0x4a3e stval=0x33013000
+usertrap(): unexpected scause 0xf pid=6632
+            sepc=0x4a3e stval=0x34013000
+usertrap(): unexpected scause 0xf pid=6633
+            sepc=0x4a3e stval=0x35013000
+usertrap(): unexpected scause 0xf pid=6634
+            sepc=0x4a3e stval=0x36013000
+usertrap(): unexpected scause 0xf pid=6635
+            sepc=0x4a3e stval=0x37013000
+usertrap(): unexpected scause 0xf pid=6636
+            sepc=0x4a3e stval=0x38013000
+usertrap(): unexpected scause 0xf pid=6637
+            sepc=0x4a3e stval=0x39013000
+usertrap(): unexpected scause 0xf pid=6638
+            sepc=0x4a3e stval=0x3a013000
+usertrap(): unexpected scause 0xf pid=6639
+            sepc=0x4a3e stval=0x3b013000
+usertrap(): unexpected scause 0xf pid=6640
+            sepc=0x4a3e stval=0x3c013000
+usertrap(): unexpected scause 0xf pid=6641
+            sepc=0x4a3e stval=0x3d013000
+usertrap(): unexpected scause 0xf pid=6642
+            sepc=0x4a3e stval=0x3e013000
+usertrap(): unexpected scause 0xf pid=6643
+            sepc=0x4a3e stval=0x3f013000
+OK
+test lazy_copy: OK
+test lazy_copyinstr: OK
+test lazy_sbrk: OK
+test partial_write: OK
+test unlinkcwd: OK
+ALL TESTS PASSED
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console forktest ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/forktest.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ forktest
+fork test
+fork test OK
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console FD ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/FD.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch closed
+FDPROBE_SETUP path=/outside.txt fd=3 inode=53 bytes=22
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=-1 fstat=-1 inode=-1 marker_match=0
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=closed status=PASS
+container-run: container 1 destroyed
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M01-control ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M01-control.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 control
+MF_PHASE M01 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=CONTROL status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M01-quota ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M01-quota.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 1 quota
+MF_PHASE M01 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30194 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M01 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M01-watchdog ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M01-watchdog.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 1 watchdog
+MF_PHASE M01 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29411 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29395 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M01 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M02-control ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M02-control.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2 control
+MF_PHASE M02 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=CONTROL status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M02-quota ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M02-quota.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 2 quota
+MF_PHASE M02 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B2 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B3 free=29426 nproc=5 pages_used=1542 proc_count=1 max_pages=0 max_proc=1 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=1 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M02 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M02-watchdog ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M02-watchdog.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 2 watchdog
+MF_PHASE M02 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=28643 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=28627 nproc=6 pages_used=1542 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M02 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M03-control ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M03-control.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3 control
+MF_PHASE M03 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=42 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=CONTROL status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M03-quota ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M03-quota.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 3 quota
+MF_PHASE M03 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=5 worker=4 hog=-1 deadline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+MF_OPERATION refused=1 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M03 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M03-watchdog ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M03-watchdog.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 3 watchdog
+MF_PHASE M03 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOG pid=6 worker=4 hog=5 deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M03 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M04-control ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M04-control.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4 control
+MF_PHASE M04 CONTROL
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_MWFA_TLCAHZDYO Gt aprigde=t5= w0oxr0k0e0r0=040 0h0og0=03-016 0d0e0a
+dline_ticks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B3 free=30195 nproc=5 pages_used=775 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_OPERATION refused=0 preserved=1
+MF_SAMPLE REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=0 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=CONTROL status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M04-quota ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M04-quota.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ memfaulttest 4 quota
+MF_PHASE M04 QUOTA
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_WATCHDOMGF _pLidA=Z5Y  wtoarrkgeert==4 0hxo0g0=0-010 0d0e0a0d0l3i0n6e0_0t0i
+cks=180
+MF_SAMPLE B1 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=30196 nproc=5 pages_used=774 proc_count=1 max_pages=774 max_proc=4 cpu_quota=0
+usertrap(): unexpected scause 0xf pid=4
+            sepc=0x664 stval=0x306000
+MF_SAMPLE B3_REAPED free=30977 nproc=4 pages_used=0 proc_count=0 max_pages=774 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=0 watchdog_status=-1 timeout=0 held=0
+MF_RESULT M04 mode=QUOTA status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console M04-watchdog ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/M04-watchdog.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ memfaulttest 4 watchdog
+MF_PHASE M04 WATCHDOG
+MF_SAMPLE B0_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MFMF__LWAAZTYC HtDaOrgG epti=d0=x60 0w0o0r0k0e0r00=043 0h6o0g0=50 
+deadline_ticks=15
+MF_SAMPLE B1 free=29413 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE RESERVE free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B2 free=29397 nproc=6 pages_used=774 proc_count=1 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE REAPED free=30179 nproc=5 pages_used=0 proc_count=0 max_pages=0 max_proc=4 cpu_quota=0
+MF_SAMPLE B4_HOST free=31761 nproc=3 pages_used=783 proc_count=3 max_pages=0 max_proc=0 cpu_quota=0
+MF_CLEANUP host=1 restored=1 worker_status=-1 hog_status=-1 watchdog_status=-1 timeout=1 held=16
+MF_RESULT M04 mode=WATCHDOG status=PASS
+$ echo HOST_OK
+HOST_OK
+$ 
+KẾT QUẢ: PASS
+
+=== Console T13-lan-dau ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/T13.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ chroottest /c1
+Changing root to: /c1
+chroot succeeded
+chdir to new root succeeded
+$ 
+KẾT QUẢ: FAIL — Thiếu dấu hiệu đạt: CHROOT
+
+=== Console cpu-matrix-final/CPU-2-1 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-2-1.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 1
+CPU_CONFIG quota=2 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=767980000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2151269
+CPU_PERIOD index=1 runtime=2001282
+CPU_PERIOD index=2 runtime=2003306
+CPU_PERIOD index=3 runtime=2003257
+CPU_PERIOD index=4 runtime=2001564
+CPU_PERIOD index=5 runtime=2001911
+CPU_PERIOD index=6 runtime=2003073
+CPU_PERIOD index=7 runtime=2004673
+CPU_PERIOD index=8 runtime=2002681
+CPU_PERIOD index=9 runtime=2011663
+CPU_PERIOD index=10 runtime=2002991
+CPU_PERIOD index=11 runtime=2004530
+CPU_TRACE quota=2 periods=12 tail=57356
+CPU_RESULT ticks=239 iterations=103810000 ratio_bp=1351 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2221921
+CPU_PERIOD index=1 runtime=2002584
+CPU_PERIOD index=2 runtime=2007293
+CPU_PERIOD index=3 runtime=2002537
+CPU_PERIOD index=4 runtime=2002924
+CPU_PERIOD index=5 runtime=2002578
+CPU_PERIOD index=6 runtime=2002490
+CPU_PERIOD index=7 runtime=2002411
+CPU_PERIOD index=8 runtime=2004538
+CPU_PERIOD index=9 runtime=2006179
+CPU_PERIOD index=10 runtime=2004704
+CPU_PERIOD index=11 runtime=2004547
+CPU_TRACE quota=2 periods=12 tail=42941
+CPU_RESULT ticks=240 iterations=116140000 ratio_bp=1512 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2379191
+CPU_PERIOD index=1 runtime=2004882
+CPU_PERIOD index=2 runtime=2005069
+CPU_PERIOD index=3 runtime=2003376
+CPU_PERIOD index=4 runtime=2001237
+CPU_PERIOD index=5 runtime=2002107
+CPU_PERIOD index=6 runtime=2006994
+CPU_PERIOD index=7 runtime=2002965
+CPU_PERIOD index=8 runtime=2004669
+CPU_PERIOD index=9 runtime=2004588
+CPU_PERIOD index=10 runtime=2005702
+CPU_PERIOD index=11 runtime=2008365
+CPU_TRACE quota=2 periods=12 tail=37447
+CPU_RESULT ticks=240 iterations=107450000 ratio_bp=1399 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=2489828
+CPU_PERIOD index=1 runtime=2006681
+CPU_PERIOD index=2 runtime=2002999
+CPU_PERIOD index=3 runtime=2002981
+CPU_PERIOD index=4 runtime=2003366
+CPU_PERIOD index=5 runtime=2003217
+CPU_PERIOD index=6 runtime=2005754
+CPU_PERIOD index=7 runtime=2001792
+CPU_PERIOD index=8 runtime=2009716
+CPU_PERIOD index=9 runtime=2008597
+CPU_PERIOD index=10 runtime=2003806
+CPU_PERIOD index=11 runtime=2004795
+CPU_TRACE quota=2 periods=12 tail=87368
+CPU_RESULT ticks=240 iterations=111420000 ratio_bp=1450 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=2805296
+CPU_PERIOD index=1 runtime=2007021
+CPU_PERIOD index=2 runtime=2007197
+CPU_PERIOD index=3 runtime=2014174
+CPU_PERIOD index=4 runtime=2004008
+CPU_PERIOD index=5 runtime=2003396
+CPU_PERIOD index=6 runtime=2005035
+CPU_PERIOD index=7 runtime=2005978
+CPU_PERIOD index=8 runtime=2002184
+CPU_PERIOD index=9 runtime=2009154
+CPU_PERIOD index=10 runtime=2004318
+CPU_PERIOD index=11 runtime=2003009
+CPU_TRACE quota=2 periods=12 tail=51911
+CPU_RESULT ticks=239 iterations=106995000 ratio_bp=1393 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=24249556 peak=151269 ratio=13.51%
+  Overshoot by period (index 0 onward): 151269 1282 3306 3257 1564 1911 3073 4673 2681 11663 2991 4530; final partial period: 0
+Trial 2 PASS: runtime=24307647 peak=221921 ratio=15.12%
+  Overshoot by period (index 0 onward): 221921 2584 7293 2537 2924 2578 2490 2411 4538 6179 4704 4547; final partial period: 0
+Trial 3 PASS: runtime=24466592 peak=379191 ratio=13.99%
+  Overshoot by period (index 0 onward): 379191 4882 5069 3376 1237 2107 6994 2965 4669 4588 5702 8365; final partial period: 0
+Trial 4 PASS: runtime=24630900 peak=489828 ratio=14.50%
+  Overshoot by period (index 0 onward): 489828 6681 2999 2981 3366 3217 5754 1792 9716 8597 3806 4795; final partial period: 0
+Trial 5 PASS: runtime=24922681 peak=805296 ratio=13.93%
+  Overshoot by period (index 0 onward): 805296 7021 7197 14174 4008 3396 5035 5978 2184 9154 4318 3009; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=1 valid=5 peak=805296 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-2-2 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-2-2.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=1352070000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=3298637
+CPU_PERIOD index=1 runtime=2045233
+CPU_PERIOD index=2 runtime=3034366
+CPU_PERIOD index=3 runtime=3032808
+CPU_PERIOD index=4 runtime=3065792
+CPU_PERIOD index=5 runtime=3101791
+CPU_PERIOD index=6 runtime=3079394
+CPU_PERIOD index=7 runtime=3061716
+CPU_PERIOD index=8 runtime=3045313
+CPU_PERIOD index=9 runtime=3048952
+CPU_PERIOD index=10 runtime=3078578
+CPU_PERIOD index=11 runtime=3045037
+CPU_TRACE quota=2 periods=12 tail=128019
+CPU_RESULT ticks=239 iterations=116565000 ratio_bp=862 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=3159489
+CPU_PERIOD index=1 runtime=2011432
+CPU_PERIOD index=2 runtime=2005451
+CPU_PERIOD index=3 runtime=3032451
+CPU_PERIOD index=4 runtime=3003692
+CPU_PERIOD index=5 runtime=2004776
+CPU_PERIOD index=6 runtime=3032690
+CPU_PERIOD index=7 runtime=2007874
+CPU_PERIOD index=8 runtime=3038155
+CPU_PERIOD index=9 runtime=3022556
+CPU_PERIOD index=10 runtime=3062640
+CPU_PERIOD index=11 runtime=3007048
+CPU_TRACE quota=2 periods=12 tail=89206
+CPU_RESULT ticks=240 iterations=111560000 ratio_bp=825 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3198635
+CPU_PERIOD index=1 runtime=3043806
+CPU_PERIOD index=2 runtime=3016157
+CPU_PERIOD index=3 runtime=3044084
+CPU_PERIOD index=4 runtime=3051979
+CPU_PERIOD index=5 runtime=3032224
+CPU_PERIOD index=6 runtime=3024678
+CPU_PERIOD index=7 runtime=3075052
+CPU_PERIOD index=8 runtime=3084056
+CPU_PERIOD index=9 runtime=3038145
+CPU_PERIOD index=10 runtime=3146428
+CPU_PERIOD index=11 runtime=3078910
+CPU_TRACE quota=2 periods=12 tail=295782
+CPU_RESULT ticks=240 iterations=107095000 ratio_bp=792 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3944872
+CPU_PERIOD index=1 runtime=3024246
+CPU_PERIOD index=2 runtime=3022411
+CPU_PERIOD index=3 runtime=3035414
+CPU_PERIOD index=4 runtime=3064079
+CPU_PERIOD index=5 runtime=2032408
+CPU_PERIOD index=6 runtime=2061065
+CPU_PERIOD index=7 runtime=2003283
+CPU_PERIOD index=8 runtime=2012838
+CPU_PERIOD index=9 runtime=2015792
+CPU_PERIOD index=10 runtime=2020590
+CPU_PERIOD index=11 runtime=2004756
+CPU_TRACE quota=2 periods=12 tail=103514
+CPU_RESULT ticks=239 iterations=93125000 ratio_bp=688 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3207763
+CPU_PERIOD index=1 runtime=3007213
+CPU_PERIOD index=2 runtime=2004345
+CPU_PERIOD index=3 runtime=2005663
+CPU_PERIOD index=4 runtime=2004392
+CPU_PERIOD index=5 runtime=2006529
+CPU_PERIOD index=6 runtime=3006460
+CPU_PERIOD index=7 runtime=3008282
+CPU_PERIOD index=8 runtime=3036335
+CPU_PERIOD index=9 runtime=3028015
+CPU_PERIOD index=10 runtime=3037616
+CPU_PERIOD index=11 runtime=3006754
+CPU_TRACE quota=2 periods=12 tail=107634
+CPU_RESULT ticks=240 iterations=129585000 ratio_bp=958 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=36065636 peak=1298637 ratio=8.62%
+  Overshoot by period (index 0 onward): 1298637 45233 1034366 1032808 1065792 1101791 1079394 1061716 1045313 1048952 1078578 1045037; final partial period: 0
+Trial 2 PASS: runtime=32477460 peak=1159489 ratio=8.25%
+  Overshoot by period (index 0 onward): 1159489 11432 5451 1032451 1003692 4776 1032690 7874 1038155 1022556 1062640 1007048; final partial period: 0
+Trial 3 PASS: runtime=37129936 peak=1198635 ratio=7.92%
+  Overshoot by period (index 0 onward): 1198635 1043806 1016157 1044084 1051979 1032224 1024678 1075052 1084056 1038145 1146428 1078910; final partial period: 0
+Trial 4 PASS: runtime=30345268 peak=1944872 ratio=6.88%
+  Overshoot by period (index 0 onward): 1944872 1024246 1022411 1035414 1064079 32408 61065 3283 12838 15792 20590 4756; final partial period: 0
+Trial 5 PASS: runtime=32467001 peak=1207763 ratio=9.58%
+  Overshoot by period (index 0 onward): 1207763 1007213 4345 5663 4392 6529 1006460 1008282 1036335 1028015 1037616 1006754; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=2 valid=5 peak=1944872 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-2-3 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-2-3.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 3
+CPU_CONFIG quota=2 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=1831045000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=4300970
+CPU_PERIOD index=1 runtime=5003947
+CPU_PERIOD index=2 runtime=4042394
+CPU_PERIOD index=3 runtime=4054882
+CPU_PERIOD index=4 runtime=4137004
+CPU_PERIOD index=5 runtime=4064606
+CPU_PERIOD index=6 runtime=4051373
+CPU_PERIOD index=7 runtime=4064177
+CPU_PERIOD index=8 runtime=4044513
+CPU_PERIOD index=9 runtime=4097060
+CPU_PERIOD index=10 runtime=4067143
+CPU_PERIOD index=11 runtime=4034978
+CPU_TRACE quota=2 periods=12 tail=144817
+CPU_RESULT ticks=240 iterations=138955000 ratio_bp=758 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=4200986
+CPU_PERIOD index=1 runtime=3021564
+CPU_PERIOD index=2 runtime=3052518
+CPU_PERIOD index=3 runtime=4077626
+CPU_PERIOD index=4 runtime=4034158
+CPU_PERIOD index=5 runtime=4041497
+CPU_PERIOD index=6 runtime=4045972
+CPU_PERIOD index=7 runtime=3015770
+CPU_PERIOD index=8 runtime=4076618
+CPU_PERIOD index=9 runtime=4042975
+CPU_PERIOD index=10 runtime=4077936
+CPU_PERIOD index=11 runtime=4084736
+CPU_TRACE quota=2 periods=12 tail=132231
+CPU_RESULT ticks=239 iterations=140315000 ratio_bp=766 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=4182503
+CPU_PERIOD index=1 runtime=4163290
+CPU_PERIOD index=2 runtime=4039804
+CPU_PERIOD index=3 runtime=4060395
+CPU_PERIOD index=4 runtime=4046394
+CPU_PERIOD index=5 runtime=4053499
+CPU_PERIOD index=6 runtime=4035251
+CPU_PERIOD index=7 runtime=4079231
+CPU_PERIOD index=8 runtime=4076038
+CPU_PERIOD index=9 runtime=4028443
+CPU_PERIOD index=10 runtime=4063756
+CPU_PERIOD index=11 runtime=4233796
+CPU_TRACE quota=2 periods=12 tail=102474
+CPU_RESULT ticks=239 iterations=138280000 ratio_bp=755 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=4337809
+CPU_PERIOD index=1 runtime=4051535
+CPU_PERIOD index=2 runtime=3037971
+CPU_PERIOD index=3 runtime=3010043
+CPU_PERIOD index=4 runtime=3062172
+CPU_PERIOD index=5 runtime=4156334
+CPU_PERIOD index=6 runtime=3063545
+CPU_PERIOD index=7 runtime=4036608
+CPU_PERIOD index=8 runtime=4116325
+CPU_PERIOD index=9 runtime=3010191
+CPU_PERIOD index=10 runtime=4010071
+CPU_PERIOD index=11 runtime=3010291
+CPU_TRACE quota=2 periods=12 tail=216166
+CPU_RESULT ticks=240 iterations=144380000 ratio_bp=788 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=5006169
+CPU_PERIOD index=1 runtime=4032785
+CPU_PERIOD index=2 runtime=4104450
+CPU_PERIOD index=3 runtime=3006305
+CPU_PERIOD index=4 runtime=3010034
+CPU_PERIOD index=5 runtime=3007196
+CPU_PERIOD index=6 runtime=3006131
+CPU_PERIOD index=7 runtime=3007210
+CPU_PERIOD index=8 runtime=3009997
+CPU_PERIOD index=9 runtime=3005925
+CPU_PERIOD index=10 runtime=3009855
+CPU_PERIOD index=11 runtime=3007329
+CPU_TRACE quota=2 periods=12 tail=136408
+CPU_RESULT ticks=239 iterations=167850000 ratio_bp=916 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=50107864 peak=3003947 ratio=7.58%
+  Overshoot by period (index 0 onward): 2300970 3003947 2042394 2054882 2137004 2064606 2051373 2064177 2044513 2097060 2067143 2034978; final partial period: 0
+Trial 2 PASS: runtime=45904587 peak=2200986 ratio=7.66%
+  Overshoot by period (index 0 onward): 2200986 1021564 1052518 2077626 2034158 2041497 2045972 1015770 2076618 2042975 2077936 2084736; final partial period: 0
+Trial 3 PASS: runtime=49164874 peak=2233796 ratio=7.55%
+  Overshoot by period (index 0 onward): 2182503 2163290 2039804 2060395 2046394 2053499 2035251 2079231 2076038 2028443 2063756 2233796; final partial period: 0
+Trial 4 PASS: runtime=43119061 peak=2337809 ratio=7.88%
+  Overshoot by period (index 0 onward): 2337809 2051535 1037971 1010043 1062172 2156334 1063545 2036608 2116325 1010191 2010071 1010291; final partial period: 0
+Trial 5 PASS: runtime=40349794 peak=3006169 ratio=9.16%
+  Overshoot by period (index 0 onward): 3006169 2032785 2104450 1006305 1010034 1007196 1006131 1007210 1009997 1005925 1009855 1007329; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/4        0/20             0/0
+2   YES     0/4        0/20             0/0
+3   YES     0/4        0/20             0/0
+4   YES     0/4        0/20             0/0
+5   YES     0/4        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+D15_OVER quota=2/20 workers=3 trial=1 period=1 runtime=5003947 overshoot=3003947
+D15_OVER quota=2/20 workers=3 trial=5 period=0 runtime=5006169 overshoot=3006169
+CPU_FINAL quota=2/20 workers=3 valid=5 peak=3006169 over_trials=2 over_samples=2 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-5-1 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-5-1.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 5 1
+CPU_CONFIG quota=5 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=746520000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=5153142
+CPU_PERIOD index=1 runtime=5007557
+CPU_PERIOD index=2 runtime=5011665
+CPU_PERIOD index=3 runtime=5012397
+CPU_PERIOD index=4 runtime=5029370
+CPU_PERIOD index=5 runtime=5040877
+CPU_PERIOD index=6 runtime=5026682
+CPU_PERIOD index=7 runtime=5004614
+CPU_PERIOD index=8 runtime=5007054
+CPU_PERIOD index=9 runtime=5005491
+CPU_PERIOD index=10 runtime=5009567
+CPU_TRACE quota=5 periods=11 tail=2067601
+CPU_RESULT ticks=222 iterations=229060000 ratio_bp=3068 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=5361810
+CPU_PERIOD index=1 runtime=5010894
+CPU_PERIOD index=2 runtime=5006897
+CPU_PERIOD index=3 runtime=5007672
+CPU_PERIOD index=4 runtime=5005925
+CPU_PERIOD index=5 runtime=5008175
+CPU_PERIOD index=6 runtime=5005806
+CPU_PERIOD index=7 runtime=5009199
+CPU_PERIOD index=8 runtime=5010137
+CPU_PERIOD index=9 runtime=5008839
+CPU_PERIOD index=10 runtime=5012404
+CPU_TRACE quota=5 periods=11 tail=2064531
+CPU_RESULT ticks=222 iterations=326195000 ratio_bp=4369 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=5108549
+CPU_PERIOD index=1 runtime=5013529
+CPU_PERIOD index=2 runtime=5011367
+CPU_PERIOD index=3 runtime=5008702
+CPU_PERIOD index=4 runtime=5002552
+CPU_PERIOD index=5 runtime=5007255
+CPU_PERIOD index=6 runtime=5005616
+CPU_PERIOD index=7 runtime=5007527
+CPU_PERIOD index=8 runtime=5007387
+CPU_PERIOD index=9 runtime=5006939
+CPU_PERIOD index=10 runtime=5009436
+CPU_TRACE quota=5 periods=11 tail=2049691
+CPU_RESULT ticks=222 iterations=287410000 ratio_bp=3849 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=5343589
+CPU_PERIOD index=1 runtime=5006200
+CPU_PERIOD index=2 runtime=5006629
+CPU_PERIOD index=3 runtime=5006247
+CPU_PERIOD index=4 runtime=5006737
+CPU_PERIOD index=5 runtime=5004589
+CPU_PERIOD index=6 runtime=5009937
+CPU_PERIOD index=7 runtime=5004014
+CPU_PERIOD index=8 runtime=5009997
+CPU_PERIOD index=9 runtime=5009741
+CPU_PERIOD index=10 runtime=5016141
+CPU_TRACE quota=5 periods=11 tail=2035509
+CPU_RESULT ticks=222 iterations=326730000 ratio_bp=4376 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=5570505
+CPU_PERIOD index=1 runtime=5012139
+CPU_PERIOD index=2 runtime=5011333
+CPU_PERIOD index=3 runtime=5008108
+CPU_PERIOD index=4 runtime=5014710
+CPU_PERIOD index=5 runtime=5012344
+CPU_PERIOD index=6 runtime=5010659
+CPU_PERIOD index=7 runtime=5017900
+CPU_PERIOD index=8 runtime=5014836
+CPU_PERIOD index=9 runtime=5015226
+CPU_PERIOD index=10 runtime=5009927
+CPU_TRACE quota=5 periods=11 tail=2036023
+CPU_RESULT ticks=222 iterations=316170000 ratio_bp=4235 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=57376017 peak=153142 ratio=30.68%
+  Overshoot by period (index 0 onward): 153142 7557 11665 12397 29370 40877 26682 4614 7054 5491 9567; final partial period: 0
+Trial 2 PASS: runtime=57512289 peak=361810 ratio=43.69%
+  Overshoot by period (index 0 onward): 361810 10894 6897 7672 5925 8175 5806 9199 10137 8839 12404; final partial period: 0
+Trial 3 PASS: runtime=57238550 peak=108549 ratio=38.49%
+  Overshoot by period (index 0 onward): 108549 13529 11367 8702 2552 7255 5616 7527 7387 6939 9436; final partial period: 0
+Trial 4 PASS: runtime=57459330 peak=343589 ratio=43.76%
+  Overshoot by period (index 0 onward): 343589 6200 6629 6247 6737 4589 9937 4014 9997 9741 16141; final partial period: 0
+Trial 5 PASS: runtime=57733710 peak=570505 ratio=42.35%
+  Overshoot by period (index 0 onward): 570505 12139 11333 8108 14710 12344 10659 17900 14836 15226 9927; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=5/20 workers=1 valid=5 peak=570505 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-5-2 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-5-2.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 5 2
+CPU_CONFIG quota=5 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=1364565000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6082718
+CPU_PERIOD index=1 runtime=6004827
+CPU_PERIOD index=2 runtime=6017429
+CPU_PERIOD index=3 runtime=6007508
+CPU_PERIOD index=4 runtime=6025628
+CPU_PERIOD index=5 runtime=6024369
+CPU_PERIOD index=6 runtime=6012548
+CPU_PERIOD index=7 runtime=6031952
+CPU_PERIOD index=8 runtime=6010802
+CPU_PERIOD index=9 runtime=6015025
+CPU_PERIOD index=10 runtime=6013286
+CPU_TRACE quota=5 periods=11 tail=4142008
+CPU_RESULT ticks=222 iterations=287330000 ratio_bp=2105 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=6250876
+CPU_PERIOD index=1 runtime=6022004
+CPU_PERIOD index=2 runtime=6011581
+CPU_PERIOD index=3 runtime=6010863
+CPU_PERIOD index=4 runtime=6007469
+CPU_PERIOD index=5 runtime=6009249
+CPU_PERIOD index=6 runtime=6007696
+CPU_PERIOD index=7 runtime=6003820
+CPU_PERIOD index=8 runtime=6008599
+CPU_PERIOD index=9 runtime=6007850
+CPU_PERIOD index=10 runtime=6009054
+CPU_TRACE quota=5 periods=11 tail=3552901
+CPU_RESULT ticks=222 iterations=296025000 ratio_bp=2169 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=6541847
+CPU_PERIOD index=1 runtime=6124712
+CPU_PERIOD index=2 runtime=6025919
+CPU_PERIOD index=3 runtime=6038370
+CPU_PERIOD index=4 runtime=6005789
+CPU_PERIOD index=5 runtime=6014764
+CPU_PERIOD index=6 runtime=6012424
+CPU_PERIOD index=7 runtime=6060908
+CPU_PERIOD index=8 runtime=6018319
+CPU_PERIOD index=9 runtime=6045667
+CPU_PERIOD index=10 runtime=6073832
+CPU_TRACE quota=5 periods=11 tail=4269106
+CPU_RESULT ticks=222 iterations=270610000 ratio_bp=1983 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=6619948
+CPU_PERIOD index=1 runtime=6008542
+CPU_PERIOD index=2 runtime=6015320
+CPU_PERIOD index=3 runtime=6006752
+CPU_PERIOD index=4 runtime=6028577
+CPU_PERIOD index=5 runtime=6011383
+CPU_PERIOD index=6 runtime=6031619
+CPU_PERIOD index=7 runtime=6052643
+CPU_PERIOD index=8 runtime=6029684
+CPU_PERIOD index=9 runtime=6009033
+CPU_PERIOD index=10 runtime=6003961
+CPU_TRACE quota=5 periods=11 tail=4474104
+CPU_RESULT ticks=222 iterations=246515000 ratio_bp=1806 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6236852
+CPU_PERIOD index=1 runtime=6011832
+CPU_PERIOD index=2 runtime=6007961
+CPU_PERIOD index=3 runtime=6006751
+CPU_PERIOD index=4 runtime=6010630
+CPU_PERIOD index=5 runtime=6009331
+CPU_PERIOD index=6 runtime=6003774
+CPU_PERIOD index=7 runtime=6013030
+CPU_PERIOD index=8 runtime=6009778
+CPU_PERIOD index=9 runtime=6010258
+CPU_PERIOD index=10 runtime=6011601
+CPU_TRACE quota=5 periods=11 tail=3521483
+CPU_RESULT ticks=222 iterations=355240000 ratio_bp=2603 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=70388100 peak=1082718 ratio=21.05%
+  Overshoot by period (index 0 onward): 1082718 1004827 1017429 1007508 1025628 1024369 1012548 1031952 1010802 1015025 1013286; final partial period: 0
+Trial 2 PASS: runtime=69901962 peak=1250876 ratio=21.69%
+  Overshoot by period (index 0 onward): 1250876 1022004 1011581 1010863 1007469 1009249 1007696 1003820 1008599 1007850 1009054; final partial period: 0
+Trial 3 PASS: runtime=71231657 peak=1541847 ratio=19.83%
+  Overshoot by period (index 0 onward): 1541847 1124712 1025919 1038370 1005789 1014764 1012424 1060908 1018319 1045667 1073832; final partial period: 0
+Trial 4 PASS: runtime=71291566 peak=1619948 ratio=18.06%
+  Overshoot by period (index 0 onward): 1619948 1008542 1015320 1006752 1028577 1011383 1031619 1052643 1029684 1009033 1003961; final partial period: 0
+Trial 5 PASS: runtime=69853281 peak=1236852 ratio=26.03%
+  Overshoot by period (index 0 onward): 1236852 1011832 1007961 1006751 1010630 1009331 1003774 1013030 1009778 1010258 1011601; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=5/20 workers=2 valid=5 peak=1619948 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-5-3 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-5-3.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 5 3
+CPU_CONFIG quota=5 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=1824330000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=6134698
+CPU_PERIOD index=1 runtime=6006197
+CPU_PERIOD index=2 runtime=6028482
+CPU_PERIOD index=3 runtime=7076475
+CPU_PERIOD index=4 runtime=7137938
+CPU_PERIOD index=5 runtime=7067503
+CPU_PERIOD index=6 runtime=7139652
+CPU_PERIOD index=7 runtime=7011312
+CPU_PERIOD index=8 runtime=7112378
+CPU_PERIOD index=9 runtime=7034605
+CPU_PERIOD index=10 runtime=7066258
+CPU_PERIOD index=11 runtime=5294493
+CPU_TRACE quota=5 periods=12 tail=91855
+CPU_RESULT ticks=240 iterations=232100000 ratio_bp=1272 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=7269529
+CPU_PERIOD index=1 runtime=7011542
+CPU_PERIOD index=2 runtime=7011626
+CPU_PERIOD index=3 runtime=7025955
+CPU_PERIOD index=4 runtime=7023663
+CPU_PERIOD index=5 runtime=7012101
+CPU_PERIOD index=6 runtime=6998120
+CPU_PERIOD index=7 runtime=6007176
+CPU_PERIOD index=8 runtime=6021704
+CPU_PERIOD index=9 runtime=6062826
+CPU_PERIOD index=10 runtime=7102514
+CPU_PERIOD index=11 runtime=6207293
+CPU_TRACE quota=5 periods=12 tail=147438
+CPU_RESULT ticks=240 iterations=301220000 ratio_bp=1651 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=7232309
+CPU_PERIOD index=1 runtime=7015086
+CPU_PERIOD index=2 runtime=6011545
+CPU_PERIOD index=3 runtime=6014729
+CPU_PERIOD index=4 runtime=7010268
+CPU_PERIOD index=5 runtime=7011247
+CPU_PERIOD index=6 runtime=7056303
+CPU_PERIOD index=7 runtime=7026782
+CPU_PERIOD index=8 runtime=7060376
+CPU_PERIOD index=9 runtime=7067905
+CPU_PERIOD index=10 runtime=7135479
+CPU_PERIOD index=11 runtime=6697007
+CPU_TRACE quota=5 periods=12 tail=195606
+CPU_RESULT ticks=239 iterations=256290000 ratio_bp=1404 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=7820062
+CPU_PERIOD index=1 runtime=7016298
+CPU_PERIOD index=2 runtime=7065312
+CPU_PERIOD index=3 runtime=7063762
+CPU_PERIOD index=4 runtime=7123547
+CPU_PERIOD index=5 runtime=7070150
+CPU_PERIOD index=6 runtime=7015598
+CPU_PERIOD index=7 runtime=7013796
+CPU_PERIOD index=8 runtime=7057879
+CPU_PERIOD index=9 runtime=7019665
+CPU_PERIOD index=10 runtime=7010854
+CPU_PERIOD index=11 runtime=5907285
+CPU_TRACE quota=5 periods=12 tail=151603
+CPU_RESULT ticks=240 iterations=269535000 ratio_bp=1477 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=7302259
+CPU_PERIOD index=1 runtime=7011256
+CPU_PERIOD index=2 runtime=7010373
+CPU_PERIOD index=3 runtime=7011073
+CPU_PERIOD index=4 runtime=7011397
+CPU_PERIOD index=5 runtime=7010379
+CPU_PERIOD index=6 runtime=7010267
+CPU_PERIOD index=7 runtime=7010638
+CPU_PERIOD index=8 runtime=7031152
+CPU_PERIOD index=9 runtime=7007748
+CPU_PERIOD index=10 runtime=6009552
+CPU_TRACE quota=5 periods=11 tail=3393803
+CPU_RESULT ticks=222 iterations=303720000 ratio_bp=1664 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=80201846 peak=2139652 ratio=12.72%
+  Overshoot by period (index 0 onward): 1134698 1006197 1028482 2076475 2137938 2067503 2139652 2011312 2112378 2034605 2066258 294493; final partial period: 0
+Trial 2 PASS: runtime=80901487 peak=2269529 ratio=16.51%
+  Overshoot by period (index 0 onward): 2269529 2011542 2011626 2025955 2023663 2012101 1998120 1007176 1021704 1062826 2102514 1207293; final partial period: 0
+Trial 3 PASS: runtime=82534642 peak=2232309 ratio=14.04%
+  Overshoot by period (index 0 onward): 2232309 2015086 1011545 1014729 2010268 2011247 2056303 2026782 2060376 2067905 2135479 1697007; final partial period: 0
+Trial 4 PASS: runtime=84335811 peak=2820062 ratio=14.77%
+  Overshoot by period (index 0 onward): 2820062 2016298 2065312 2063762 2123547 2070150 2015598 2013796 2057879 2019665 2010854 907285; final partial period: 0
+Trial 5 PASS: runtime=79819897 peak=2302259 ratio=16.64%
+  Overshoot by period (index 0 onward): 2302259 2011256 2010373 2011073 2011397 2010379 2010267 2010638 2031152 2007748 1009552; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/4        0/20             0/0
+2   YES     0/4        0/20             0/0
+3   YES     0/4        0/20             0/0
+4   YES     0/4        0/20             0/0
+5   YES     0/4        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=5/20 workers=3 valid=5 peak=2820062 over_trials=0 over_samples=0 samples=64
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-10-1 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-10-1.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 10 1
+CPU_CONFIG quota=10 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=989885000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=10418586
+CPU_PERIOD index=1 runtime=10007192
+CPU_PERIOD index=2 runtime=10020019
+CPU_PERIOD index=3 runtime=10021316
+CPU_PERIOD index=4 runtime=10016575
+CPU_PERIOD index=5 runtime=10013600
+CPU_PERIOD index=6 runtime=10020583
+CPU_PERIOD index=7 runtime=10024200
+CPU_PERIOD index=8 runtime=10021906
+CPU_PERIOD index=9 runtime=10016176
+CPU_PERIOD index=10 runtime=10022126
+CPU_TRACE quota=10 periods=11 tail=2468473
+CPU_RESULT ticks=222 iterations=570370000 ratio_bp=5761 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=10050717
+CPU_PERIOD index=1 runtime=10019324
+CPU_PERIOD index=2 runtime=10020854
+CPU_PERIOD index=3 runtime=10018526
+CPU_PERIOD index=4 runtime=10014649
+CPU_PERIOD index=5 runtime=10023479
+CPU_PERIOD index=6 runtime=10021045
+CPU_PERIOD index=7 runtime=10022566
+CPU_PERIOD index=8 runtime=10022766
+CPU_PERIOD index=9 runtime=10021935
+CPU_PERIOD index=10 runtime=10024221
+CPU_TRACE quota=10 periods=11 tail=2037470
+CPU_RESULT ticks=222 iterations=633635000 ratio_bp=6401 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10540523
+CPU_PERIOD index=1 runtime=10035022
+CPU_PERIOD index=2 runtime=10034556
+CPU_PERIOD index=3 runtime=10027758
+CPU_PERIOD index=4 runtime=10019526
+CPU_PERIOD index=5 runtime=10018378
+CPU_PERIOD index=6 runtime=10019666
+CPU_PERIOD index=7 runtime=10015784
+CPU_PERIOD index=8 runtime=10019384
+CPU_PERIOD index=9 runtime=10020414
+CPU_PERIOD index=10 runtime=10020027
+CPU_TRACE quota=10 periods=11 tail=2191258
+CPU_RESULT ticks=222 iterations=638450000 ratio_bp=6449 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10999203
+CPU_PERIOD index=1 runtime=10023431
+CPU_PERIOD index=2 runtime=10019179
+CPU_PERIOD index=3 runtime=10027714
+CPU_PERIOD index=4 runtime=10020224
+CPU_PERIOD index=5 runtime=10015667
+CPU_PERIOD index=6 runtime=10021684
+CPU_PERIOD index=7 runtime=10023961
+CPU_PERIOD index=8 runtime=10021479
+CPU_PERIOD index=9 runtime=10020595
+CPU_PERIOD index=10 runtime=10020242
+CPU_TRACE quota=10 periods=11 tail=2035762
+CPU_RESULT ticks=222 iterations=632325000 ratio_bp=6387 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=10532902
+CPU_PERIOD index=1 runtime=10018990
+CPU_PERIOD index=2 runtime=10023488
+CPU_PERIOD index=3 runtime=10023709
+CPU_PERIOD index=4 runtime=10009985
+CPU_PERIOD index=5 runtime=10018668
+CPU_PERIOD index=6 runtime=10019602
+CPU_PERIOD index=7 runtime=10020450
+CPU_PERIOD index=8 runtime=10022175
+CPU_PERIOD index=9 runtime=10028852
+CPU_PERIOD index=10 runtime=10017280
+CPU_TRACE quota=10 periods=11 tail=2028456
+CPU_RESULT ticks=222 iterations=654205000 ratio_bp=6608 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=113070752 peak=418586 ratio=57.61%
+  Overshoot by period (index 0 onward): 418586 7192 20019 21316 16575 13600 20583 24200 21906 16176 22126; final partial period: 0
+Trial 2 PASS: runtime=112297552 peak=50717 ratio=64.01%
+  Overshoot by period (index 0 onward): 50717 19324 20854 18526 14649 23479 21045 22566 22766 21935 24221; final partial period: 0
+Trial 3 PASS: runtime=112962296 peak=540523 ratio=64.49%
+  Overshoot by period (index 0 onward): 540523 35022 34556 27758 19526 18378 19666 15784 19384 20414 20027; final partial period: 0
+Trial 4 PASS: runtime=113249141 peak=999203 ratio=63.87%
+  Overshoot by period (index 0 onward): 999203 23431 19179 27714 20224 15667 21684 23961 21479 20595 20242; final partial period: 0
+Trial 5 PASS: runtime=112764557 peak=532902 ratio=66.08%
+  Overshoot by period (index 0 onward): 532902 18990 23488 23709 9985 18668 19602 20450 22175 28852 17280; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=10/20 workers=1 valid=5 peak=999203 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-10-2 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-10-2.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 1 starting
+hart 2 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 10 2
+CPU_CONFIG quota=10 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=1910915000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=11321616
+CPU_PERIOD index=1 runtime=11006845
+CPU_PERIOD index=2 runtime=11013480
+CPU_PERIOD index=3 runtime=11026165
+CPU_PERIOD index=4 runtime=11021744
+CPU_PERIOD index=5 runtime=10028195
+CPU_PERIOD index=6 runtime=10025873
+CPU_PERIOD index=7 runtime=11019889
+CPU_PERIOD index=8 runtime=11024229
+CPU_PERIOD index=9 runtime=11021767
+CPU_PERIOD index=10 runtime=11035579
+CPU_TRACE quota=10 periods=11 tail=3666773
+CPU_RESULT ticks=222 iterations=598140000 ratio_bp=3130 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=11478059
+CPU_PERIOD index=1 runtime=11040019
+CPU_PERIOD index=2 runtime=11030901
+CPU_PERIOD index=3 runtime=10018447
+CPU_PERIOD index=4 runtime=10020280
+CPU_PERIOD index=5 runtime=11026704
+CPU_PERIOD index=6 runtime=11025710
+CPU_PERIOD index=7 runtime=11025316
+CPU_PERIOD index=8 runtime=10015376
+CPU_PERIOD index=9 runtime=10029959
+CPU_PERIOD index=10 runtime=10019332
+CPU_TRACE quota=10 periods=11 tail=4173593
+CPU_RESULT ticks=222 iterations=680860000 ratio_bp=3563 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10517633
+CPU_PERIOD index=1 runtime=10022930
+CPU_PERIOD index=2 runtime=10013657
+CPU_PERIOD index=3 runtime=10010982
+CPU_PERIOD index=4 runtime=10023074
+CPU_PERIOD index=5 runtime=11029451
+CPU_PERIOD index=6 runtime=11015793
+CPU_PERIOD index=7 runtime=11020636
+CPU_PERIOD index=8 runtime=10036012
+CPU_PERIOD index=9 runtime=10027223
+CPU_PERIOD index=10 runtime=10024358
+CPU_TRACE quota=10 periods=11 tail=4719934
+CPU_RESULT ticks=222 iterations=643965000 ratio_bp=3369 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10254210
+CPU_PERIOD index=1 runtime=10019792
+CPU_PERIOD index=2 runtime=10006990
+CPU_PERIOD index=3 runtime=10023066
+CPU_PERIOD index=4 runtime=10016857
+CPU_PERIOD index=5 runtime=11027738
+CPU_PERIOD index=6 runtime=11030204
+CPU_PERIOD index=7 runtime=11027877
+CPU_PERIOD index=8 runtime=11025348
+CPU_PERIOD index=9 runtime=11024548
+CPU_PERIOD index=10 runtime=11024523
+CPU_TRACE quota=10 periods=11 tail=5496265
+CPU_RESULT ticks=222 iterations=664110000 ratio_bp=3475 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=11867337
+CPU_PERIOD index=1 runtime=11026307
+CPU_PERIOD index=2 runtime=11026801
+CPU_PERIOD index=3 runtime=10014786
+CPU_PERIOD index=4 runtime=11028293
+CPU_PERIOD index=5 runtime=11015513
+CPU_PERIOD index=6 runtime=10025816
+CPU_PERIOD index=7 runtime=10018310
+CPU_PERIOD index=8 runtime=10018764
+CPU_PERIOD index=9 runtime=10016569
+CPU_PERIOD index=10 runtime=10011303
+CPU_TRACE quota=10 periods=11 tail=4328907
+CPU_RESULT ticks=222 iterations=685125000 ratio_bp=3585 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=123212155 peak=1321616 ratio=31.30%
+  Overshoot by period (index 0 onward): 1321616 1006845 1013480 1026165 1021744 28195 25873 1019889 1024229 1021767 1035579; final partial period: 0
+Trial 2 PASS: runtime=120903696 peak=1478059 ratio=35.63%
+  Overshoot by period (index 0 onward): 1478059 1040019 1030901 18447 20280 1026704 1025710 1025316 15376 29959 19332; final partial period: 0
+Trial 3 PASS: runtime=118461683 peak=1029451 ratio=33.69%
+  Overshoot by period (index 0 onward): 517633 22930 13657 10982 23074 1029451 1015793 1020636 36012 27223 24358; final partial period: 0
+Trial 4 PASS: runtime=121977418 peak=1030204 ratio=34.75%
+  Overshoot by period (index 0 onward): 254210 19792 6990 23066 16857 1027738 1030204 1027877 1025348 1024548 1024523; final partial period: 0
+Trial 5 PASS: runtime=120398706 peak=1867337 ratio=35.85%
+  Overshoot by period (index 0 onward): 1867337 1026307 1026801 14786 1028293 1015513 25816 18310 18764 16569 11303; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=10/20 workers=2 valid=5 peak=1867337 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console cpu-matrix-final/CPU-10-3 ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/cpu-matrix-final/CPU-10-3.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 10 3
+CPU_CONFIG quota=10 period=20 workers=3 duration=222
+CPU_HOST ticks=222 iterations=2669750000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=12095453
+CPU_PERIOD index=1 runtime=12040221
+CPU_PERIOD index=2 runtime=12018552
+CPU_PERIOD index=3 runtime=12033727
+CPU_PERIOD index=4 runtime=12025536
+CPU_PERIOD index=5 runtime=12022437
+CPU_PERIOD index=6 runtime=12031737
+CPU_PERIOD index=7 runtime=12047740
+CPU_PERIOD index=8 runtime=12023851
+CPU_PERIOD index=9 runtime=12021186
+CPU_PERIOD index=10 runtime=12023340
+CPU_TRACE quota=10 periods=11 tail=4814582
+CPU_RESULT ticks=222 iterations=555755000 ratio_bp=2081 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=12468476
+CPU_PERIOD index=1 runtime=12014375
+CPU_PERIOD index=2 runtime=12029980
+CPU_PERIOD index=3 runtime=12022298
+CPU_PERIOD index=4 runtime=12059844
+CPU_PERIOD index=5 runtime=12028816
+CPU_PERIOD index=6 runtime=12036596
+CPU_PERIOD index=7 runtime=12027677
+CPU_PERIOD index=8 runtime=12026369
+CPU_PERIOD index=9 runtime=12032957
+CPU_PERIOD index=10 runtime=12022246
+CPU_TRACE quota=10 periods=11 tail=5549312
+CPU_RESULT ticks=222 iterations=597190000 ratio_bp=2236 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=12617228
+CPU_PERIOD index=1 runtime=12021180
+CPU_PERIOD index=2 runtime=12027709
+CPU_PERIOD index=3 runtime=12024909
+CPU_PERIOD index=4 runtime=12032667
+CPU_PERIOD index=5 runtime=12035918
+CPU_PERIOD index=6 runtime=12048206
+CPU_PERIOD index=7 runtime=12034948
+CPU_PERIOD index=8 runtime=12019474
+CPU_PERIOD index=9 runtime=12046408
+CPU_PERIOD index=10 runtime=12040203
+CPU_TRACE quota=10 periods=11 tail=6365113
+CPU_RESULT ticks=222 iterations=632725000 ratio_bp=2369 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=12218169
+CPU_PERIOD index=1 runtime=12034164
+CPU_PERIOD index=2 runtime=12006431
+CPU_PERIOD index=3 runtime=12027313
+CPU_PERIOD index=4 runtime=12045357
+CPU_PERIOD index=5 runtime=12053119
+CPU_PERIOD index=6 runtime=12024017
+CPU_PERIOD index=7 runtime=12034496
+CPU_PERIOD index=8 runtime=12034634
+CPU_PERIOD index=9 runtime=12037720
+CPU_PERIOD index=10 runtime=12038891
+CPU_TRACE quota=10 periods=11 tail=6881117
+CPU_RESULT ticks=222 iterations=646985000 ratio_bp=2423 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=12175787
+CPU_PERIOD index=1 runtime=12030299
+CPU_PERIOD index=2 runtime=12046100
+CPU_PERIOD index=3 runtime=12035818
+CPU_PERIOD index=4 runtime=12023720
+CPU_PERIOD index=5 runtime=12034793
+CPU_PERIOD index=6 runtime=12035580
+CPU_PERIOD index=7 runtime=12026718
+CPU_PERIOD index=8 runtime=12029383
+CPU_PERIOD index=9 runtime=12016116
+CPU_PERIOD index=10 runtime=12018420
+CPU_TRACE quota=10 periods=11 tail=6002232
+CPU_RESULT ticks=222 iterations=649730000 ratio_bp=2433 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=137198362 peak=2095453 ratio=20.81%
+  Overshoot by period (index 0 onward): 2095453 2040221 2018552 2033727 2025536 2022437 2031737 2047740 2023851 2021186 2023340; final partial period: 0
+Trial 2 PASS: runtime=138318946 peak=2468476 ratio=22.36%
+  Overshoot by period (index 0 onward): 2468476 2014375 2029980 2022298 2059844 2028816 2036596 2027677 2026369 2032957 2022246; final partial period: 0
+Trial 3 PASS: runtime=139313963 peak=2617228 ratio=23.69%
+  Overshoot by period (index 0 onward): 2617228 2021180 2027709 2024909 2032667 2035918 2048206 2034948 2019474 2046408 2040203; final partial period: 0
+Trial 4 PASS: runtime=139435428 peak=2218169 ratio=24.23%
+  Overshoot by period (index 0 onward): 2218169 2034164 2006431 2027313 2045357 2053119 2024017 2034496 2034634 2037720 2038891; final partial period: 0
+Trial 5 PASS: runtime=138474966 peak=2175787 ratio=24.33%
+  Overshoot by period (index 0 onward): 2175787 2030299 2046100 2035818 2023720 2034793 2035580 2026718 2029383 2016116 2018420; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/4        0/20             0/0
+2   YES     0/4        0/20             0/0
+3   YES     0/4        0/20             0/0
+4   YES     0/4        0/20             0/0
+5   YES     0/4        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=10/20 workers=3 valid=5 peak=2617228 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu cpu-first/CPU-2-1.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-1.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 1
+CPU_CONFIG quota=2 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1177900000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2256670
+CPU_PERIOD index=1 runtime=2003094
+CPU_PERIOD index=2 runtime=2000266
+CPU_PERIOD index=3 runtime=2004097
+CPU_PERIOD index=4 runtime=2005942
+CPU_PERIOD index=5 runtime=2002894
+CPU_PERIOD index=6 runtime=2004714
+CPU_PERIOD index=7 runtime=2003642
+CPU_PERIOD index=8 runtime=2004787
+CPU_PERIOD index=9 runtime=2005110
+CPU_PERIOD index=10 runtime=2004307
+CPU_PERIOD index=11 runtime=2004711
+CPU_TRACE quota=2 periods=12 tail=48348
+CPU_RESULT ticks=240 iterations=130385000 ratio_bp=1106 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2395655
+CPU_PERIOD index=1 runtime=2005222
+CPU_PERIOD index=2 runtime=2031329
+CPU_PERIOD index=3 runtime=2002771
+CPU_PERIOD index=4 runtime=2002399
+CPU_PERIOD index=5 runtime=2001809
+CPU_PERIOD index=6 runtime=2000018
+CPU_PERIOD index=7 runtime=2004584
+CPU_PERIOD index=8 runtime=2006451
+CPU_PERIOD index=9 runtime=2006267
+CPU_PERIOD index=10 runtime=2008131
+CPU_PERIOD index=11 runtime=2004990
+CPU_TRACE quota=2 periods=12 tail=41796
+CPU_RESULT ticks=240 iterations=114825000 ratio_bp=974 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2374071
+CPU_PERIOD index=1 runtime=2005859
+CPU_PERIOD index=2 runtime=2002007
+CPU_PERIOD index=3 runtime=2006842
+CPU_PERIOD index=4 runtime=2007902
+CPU_PERIOD index=5 runtime=2008760
+CPU_PERIOD index=6 runtime=2003809
+CPU_PERIOD index=7 runtime=2004553
+CPU_PERIOD index=8 runtime=2006228
+CPU_PERIOD index=9 runtime=2002774
+CPU_PERIOD index=10 runtime=2005459
+CPU_PERIOD index=11 runtime=2007444
+CPU_TRACE quota=2 periods=12 tail=43119
+CPU_RESULT ticks=239 iterations=108915000 ratio_bp=924 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=2514130
+CPU_PERIOD index=1 runtime=2001272
+CPU_PERIOD index=2 runtime=2003486
+CPU_PERIOD index=3 runtime=2002501
+CPU_PERIOD index=4 runtime=2005893
+CPU_PERIOD index=5 runtime=2004214
+CPU_PERIOD index=6 runtime=2006307
+CPU_PERIOD index=7 runtime=2006272
+CPU_PERIOD index=8 runtime=2004877
+CPU_PERIOD index=9 runtime=2003713
+CPU_PERIOD index=10 runtime=2005089
+CPU_PERIOD index=11 runtime=2003944
+CPU_TRACE quota=2 periods=12 tail=69744
+CPU_RESULT ticks=239 iterations=122405000 ratio_bp=1039 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=2402198
+CPU_PERIOD index=1 runtime=2003551
+CPU_PERIOD index=2 runtime=2006033
+CPU_PERIOD index=3 runtime=2005677
+CPU_PERIOD index=4 runtime=2005136
+CPU_PERIOD index=5 runtime=2007134
+CPU_PERIOD index=6 runtime=2004531
+CPU_PERIOD index=7 runtime=2005963
+CPU_PERIOD index=8 runtime=2005710
+CPU_PERIOD index=9 runtime=2005943
+CPU_PERIOD index=10 runtime=2018085
+CPU_PERIOD index=11 runtime=2005616
+CPU_TRACE quota=2 periods=12 tail=51002
+CPU_RESULT ticks=240 iterations=116780000 ratio_bp=991 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=24348582 peak=256670 ratio=11.06%
+  Overshoot by period (index 0 onward): 256670 3094 266 4097 5942 2894 4714 3642 4787 5110 4307 4711; final partial period: 0
+Trial 2 PASS: runtime=24511422 peak=395655 ratio=9.74%
+  Overshoot by period (index 0 onward): 395655 5222 31329 2771 2399 1809 18 4584 6451 6267 8131 4990; final partial period: 0
+Trial 3 PASS: runtime=24478827 peak=374071 ratio=9.24%
+  Overshoot by period (index 0 onward): 374071 5859 2007 6842 7902 8760 3809 4553 6228 2774 5459 7444; final partial period: 0
+Trial 4 PASS: runtime=24631442 peak=514130 ratio=10.39%
+  Overshoot by period (index 0 onward): 514130 1272 3486 2501 5893 4214 6307 6272 4877 3713 5089 3944; final partial period: 0
+Trial 5 PASS: runtime=24526579 peak=402198 ratio=9.91%
+  Overshoot by period (index 0 onward): 402198 3551 6033 5677 5136 7134 4531 5963 5710 5943 18085 5616; final partial period: 0
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ 
+KẾT QUẢ: FAIL — Thiếu dấu hiệu đạt: Free memory: 133251072 bytes
+
+=== Console CPU lần đầu cpu-first/CPU-2-2.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-2.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2562100000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=3443620
+CPU_PERIOD index=1 runtime=2003525
+CPU_PERIOD index=2 runtime=2015915
+CPU_PERIOD index=3 runtime=2009737
+CPU_PERIOD index=4 runtime=3005255
+CPU_PERIOD index=5 runtime=3006004
+CPU_PERIOD index=6 runtime=3007308
+CPU_PERIOD index=7 runtime=2005744
+CPU_PERIOD index=8 runtime=2012578
+CPU_PERIOD index=9 runtime=2011903
+CPU_PERIOD index=10 runtime=2004109
+CPU_PERIOD index=11 runtime=2003176
+CPU_TRACE quota=2 periods=12 tail=114202
+CPU_RESULT ticks=239 iterations=106055000 ratio_bp=413 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=3404101
+CPU_PERIOD index=1 runtime=3014266
+CPU_PERIOD index=2 runtime=3008919
+CPU_PERIOD index=3 runtime=2011346
+CPU_PERIOD index=4 runtime=3015864
+CPU_PERIOD index=5 runtime=3012182
+CPU_PERIOD index=6 runtime=2012996
+CPU_PERIOD index=7 runtime=2014175
+CPU_PERIOD index=8 runtime=2011498
+CPU_PERIOD index=9 runtime=2015402
+CPU_PERIOD index=10 runtime=2011692
+CPU_PERIOD index=11 runtime=3014289
+CPU_TRACE quota=2 periods=12 tail=149971
+CPU_RESULT ticks=239 iterations=98325000 ratio_bp=383 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3949240
+CPU_PERIOD index=1 runtime=3009923
+CPU_PERIOD index=2 runtime=3011562
+CPU_PERIOD index=3 runtime=2009521
+CPU_PERIOD index=4 runtime=2007886
+CPU_PERIOD index=5 runtime=2013939
+CPU_PERIOD index=6 runtime=2004134
+CPU_PERIOD index=7 runtime=2004244
+CPU_PERIOD index=8 runtime=2004916
+CPU_PERIOD index=9 runtime=3008319
+CPU_PERIOD index=10 runtime=3008262
+CPU_PERIOD index=11 runtime=3007611
+CPU_TRACE quota=2 periods=12 tail=87909
+CPU_RESULT ticks=239 iterations=119090000 ratio_bp=464 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3351882
+CPU_PERIOD index=1 runtime=3010481
+CPU_PERIOD index=2 runtime=3007615
+CPU_PERIOD index=3 runtime=3006948
+CPU_PERIOD index=4 runtime=3009726
+CPU_PERIOD index=5 runtime=3011997
+CPU_PERIOD index=6 runtime=3007668
+CPU_PERIOD index=7 runtime=2002577
+CPU_PERIOD index=8 runtime=3016643
+CPU_PERIOD index=9 runtime=2005652
+CPU_PERIOD index=10 runtime=2006914
+CPU_PERIOD index=11 runtime=2006693
+CPU_TRACE quota=2 periods=12 tail=75983
+CPU_RESULT ticks=240 iterations=144290000 ratio_bp=563 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3440999
+CPU_PERIOD index=1 runtime=2005063
+CPU_PERIOD index=2 runtime=2004347
+CPU_PERIOD index=3 runtime=2005667
+CPU_PERIOD index=4 runtime=2004808
+CPU_PERIOD index=5 runtime=2006142
+CPU_PERIOD index=6 runtime=2003786
+CPU_PERIOD index=7 runtime=2004421
+CPU_PERIOD index=8 runtime=2007161
+CPU_PERIOD index=9 runtime=3006912
+CPU_PERIOD index=10 runtime=3007270
+CPU_PERIOD index=11 runtime=2003292
+CPU_TRACE quota=2 periods=12 tail=99062
+CPU_RESULT ticks=240 iterations=133715000 ratio_bp=521 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=28643076 peak=1443620 ratio=4.13%
+  Overshoot by period (index 0 onward): 1443620 3525 15915 9737 1005255 1006004 1007308 5744 12578 11903 4109 3176; final partial period: 0
+Trial 2 PASS: runtime=30696701 peak=1404101 ratio=3.83%
+  Overshoot by period (index 0 onward): 1404101 1014266 1008919 11346 1015864 1012182 12996 14175 11498 15402 11692 1014289; final partial period: 0
+Trial 3 PASS: runtime=31127466 peak=1949240 ratio=4.64%
+  Overshoot by period (index 0 onward): 1949240 1009923 1011562 9521 7886 13939 4134 4244 4916 1008319 1008262 1007611; final partial period: 0
+Trial 4 PASS: runtime=32520779 peak=1351882 ratio=5.63%
+  Overshoot by period (index 0 onward): 1351882 1010481 1007615 1006948 1009726 1011997 1007668 2577 1016643 5652 6914 6693; final partial period: 0
+Trial 5 PASS: runtime=27598930 peak=1440999 ratio=5.21%
+  Overshoot by period (index 0 onward): 1440999 5063 4347 5667 4808 6142 3786 4421 7161 1006912 1007270 3292; final partial period: 0
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ 
+KẾT QUẢ: FAIL — Thiếu dấu hiệu đạt: Free memory: 133251072 bytes
+
+=== Console CPU lần đầu CPU-10-1.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-10-1.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-1.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x784b1847f4d0>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-10-1.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'led to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-1.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 239
+child_fd: 6
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-10-1.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+CPU_PERIOD index=0 runtime=10824202
+CPU_PERIOD index=1 runtime=10051232
+CPU_PERIOD index=2 runtime=10024675
+CPU_PERIOD index=3 runtime=10014495
+CPU_PERIOD index=4 runtime=10038799
+CPU_PERIOD index=5 runtime=10032972
+CPU_PERIOD index=6 runtime=10082038
+CPU_PERIOD index=7 runtime=10065164
+CPU_PERIOD index=8 runtime=10047603
+CPU_PERIOD index=9 runtime=10015270
+CPU_PERIOD index=10 runtime=10024731
+CPU_TRACE quota=10 periods=11 tail=2081589
+CPU_RESULT ticks=222 iterations=542150000 ratio_bp=5225 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=10430183
+CPU_PERIOD index=1 runtime=10048321
+CPU_PERIOD index=2 runtime=10032100
+CPU_PERIOD index=3 runtime=10058618
+CPU_PERIOD index=4 runtime=10036075
+CPU_PERIOD index=5 runtime=10014610
+CPU_PERIOD index=6 runtime=10025730
+CPU_PERIOD index=7 runtime=10053336
+CPU_PERIOD index=8 runtime=10017856
+CPU_PERIOD index=9 runtime=10023760
+CPU_PERIOD index=10 runtime=10031341
+CPU_TRACE quota=10 periods=11 tail=2328872
+CPU_RESULT ticks=222 iterations=533950000 ratio_bp=5146 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=10869816
+CPU_PERIOD index=1 runtime=10018737
+CPU_PERIOD index=2 runtime=10018777
+CPU_PERIOD index=3 runtime=10014023
+CPU_PERIOD index=4 runtime=10012687
+CPU_PERIOD index=5 runtime=10010468
+CPU_PERIOD index=6 runtime=10015250
+CPU_PERIOD index=7 runtime=10013361
+CPU_PERIOD index=8 runtime=10007653
+CPU_PERIOD index=9 runtime=10009722
+CPU_PERIOD index=10 runtime=10012860
+CPU_TRACE quota=10 periods=11 tail=1575402
+CPU_RESULT ticks=222 iterations=600630000 ratio_bp=5789 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=10283593
+CPU_PERIOD index=1 runtime=10026496
+CPU_PERIOD index=2 runtime=10005002
+CPU_PERIOD index=3 runtime=10058188
+CPU_PERIOD index=4 runtime=10023798
+CPU_PERIOD index=5 runtime=10020784
+CPU_PERIOD index=6 runtime=10020389
+CPU_PERIOD index=7 runtime=10024700
+CPU_PERIOD index=8 runtime=10059021
+CPU_PERIOD index=9 runtime=10027756
+CPU_PERIOD index=10 runtime=10022023
+CPU_TRACE quota=10 periods=11 tail=2079610
+CPU_RESULT ticks=222 iterations=474680000 ratio_bp=4575 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=113517987 peak=535277 ratio=52.16%
+  Overshoot by period (index 0 onward): 535277 2921 19472 25699 23303 64268 49841 32452 39566 13280 19875; final partial period: 0
+Trial 2 PASS: runtime=113302770 peak=824202 ratio=52.25%
+  Overshoot by period (index 0 onward): 824202 51232 24675 14495 38799 32972 82038 65164 47603 15270 24731; final partial period: 0
+Trial 3 PASS: runtime=113100802 peak=430183 ratio=51.46%
+  Overshoot by period (index 0 onward): 430183 48321 32100 58618 36075 14610 25730 53336 17856 23760 31341; final partial period: 0
+Trial 4 PASS: runtime=112578756 peak=869816 ratio=57.89%
+  Overshoot by period (index 0 onward): 869816 18737 18777 14023 12687 10468 15250 13361 7653 9722 12860; final partial period: 0
+Trial 5 PASS: runtime=112651360 peak=283593 ratio=45.75%
+  Overshoot by period (index 0 onward): 283593 26496 5002 58188 23798 20784 20389 24700 59021 27756 22023; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=10/20 workers=1 valid=5 peak=869816 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-10-2.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-10-2.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-2.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x784b1847f610>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-10-2.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'led to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-2.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 244
+child_fd: 6
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-10-2.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+CPU_PERIOD index=0 runtime=11055626
+CPU_PERIOD index=1 runtime=11067174
+CPU_PERIOD index=2 runtime=11020879
+CPU_PERIOD index=3 runtime=11006441
+CPU_PERIOD index=4 runtime=10103488
+CPU_PERIOD index=5 runtime=11125901
+CPU_PERIOD index=6 runtime=11087268
+CPU_PERIOD index=7 runtime=11150469
+CPU_PERIOD index=8 runtime=11203214
+CPU_PERIOD index=9 runtime=11103308
+CPU_PERIOD index=10 runtime=10166126
+CPU_TRACE quota=10 periods=11 tail=4124948
+CPU_RESULT ticks=222 iterations=455915000 ratio_bp=2329 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=11294489
+CPU_PERIOD index=1 runtime=11005931
+CPU_PERIOD index=2 runtime=11052666
+CPU_PERIOD index=3 runtime=11081854
+CPU_PERIOD index=4 runtime=11019105
+CPU_PERIOD index=5 runtime=11062176
+CPU_PERIOD index=6 runtime=11010469
+CPU_PERIOD index=7 runtime=10019699
+CPU_PERIOD index=8 runtime=10016501
+CPU_PERIOD index=9 runtime=11031404
+CPU_PERIOD index=10 runtime=10021444
+CPU_TRACE quota=10 periods=11 tail=4379298
+CPU_RESULT ticks=222 iterations=517115000 ratio_bp=2642 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=11119870
+CPU_PERIOD index=1 runtime=10007747
+CPU_PERIOD index=2 runtime=10023822
+CPU_PERIOD index=3 runtime=10019788
+CPU_PERIOD index=4 runtime=10013143
+CPU_PERIOD index=5 runtime=10005301
+CPU_PERIOD index=6 runtime=10012218
+CPU_PERIOD index=7 runtime=10028696
+CPU_PERIOD index=8 runtime=10014494
+CPU_PERIOD index=9 runtime=10013595
+CPU_PERIOD index=10 runtime=10002182
+CPU_TRACE quota=10 periods=11 tail=3414834
+CPU_RESULT ticks=222 iterations=554265000 ratio_bp=2832 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=11843927
+CPU_PERIOD index=1 runtime=10025056
+CPU_PERIOD index=2 runtime=10011346
+CPU_PERIOD index=3 runtime=11017901
+CPU_PERIOD index=4 runtime=11013707
+CPU_PERIOD index=5 runtime=11027385
+CPU_PERIOD index=6 runtime=11011513
+CPU_PERIOD index=7 runtime=11019576
+CPU_PERIOD index=8 runtime=11134057
+CPU_PERIOD index=9 runtime=11005784
+CPU_PERIOD index=10 runtime=11002419
+CPU_TRACE quota=10 periods=11 tail=5423966
+CPU_RESULT ticks=222 iterations=481630000 ratio_bp=2460 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=122958781 peak=1526490 ratio=27.57%
+  Overshoot by period (index 0 onward): 1526490 1039953 1045708 17314 1046031 1044161 1025938 1063796 13322 14632 9561; final partial period: 0
+Trial 2 PASS: runtime=124214842 peak=1203214 ratio=23.29%
+  Overshoot by period (index 0 onward): 1055626 1067174 1020879 1006441 103488 1125901 1087268 1150469 1203214 1103308 166126; final partial period: 0
+Trial 3 PASS: runtime=122995036 peak=1294489 ratio=26.42%
+  Overshoot by period (index 0 onward): 1294489 1005931 1052666 1081854 1019105 1062176 1010469 19699 16501 1031404 21444; final partial period: 0
+Trial 4 PASS: runtime=114675690 peak=1119870 ratio=28.32%
+  Overshoot by period (index 0 onward): 1119870 7747 23822 19788 13143 5301 12218 28696 14494 13595 2182; final partial period: 0
+Trial 5 PASS: runtime=125536637 peak=1843927 ratio=24.60%
+  Overshoot by period (index 0 onward): 1843927 25056 11346 1017901 1013707 1027385 1011513 1019576 1134057 1005784 1002419; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=10/20 workers=2 valid=5 peak=1843927 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-10-3.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-10-3.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-3.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x7458527ebd90>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-10-3.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'led to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-10-3.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 60
+child_fd: 8
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-10-3.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: CPU_PERIOD index=0 runtime=12277184
+CPU_PERIOD index=1 runtime=12016774
+CPU_PERIOD index=2 runtime=12144282
+CPU_PERIOD index=3 runtime=12046095
+CPU_PERIOD index=4 runtime=12041603
+CPU_PERIOD index=5 runtime=12029116
+CPU_PERIOD index=6 runtime=12023344
+CPU_PERIOD index=7 runtime=12020074
+CPU_PERIOD index=8 runtime=12019560
+CPU_PERIOD index=9 runtime=12031910
+CPU_PERIOD index=10 runtime=12018135
+CPU_TRACE quota=10 periods=11 tail=6428109
+CPU_RESULT ticks=222 iterations=528345000 ratio_bp=1682 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=12317871
+CPU_PERIOD index=1 runtime=12031150
+CPU_PERIOD index=2 runtime=12024083
+CPU_PERIOD index=3 runtime=12021873
+CPU_PERIOD index=4 runtime=12019847
+CPU_PERIOD index=5 runtime=12025113
+CPU_PERIOD index=6 runtime=12031516
+CPU_PERIOD index=7 runtime=12037648
+CPU_PERIOD index=8 runtime=12036327
+CPU_PERIOD index=9 runtime=12034631
+CPU_PERIOD index=10 runtime=12047024
+CPU_TRACE quota=10 periods=11 tail=7049531
+CPU_RESULT ticks=222 iterations=602610000 ratio_bp=1918 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=12920307
+CPU_PERIOD index=1 runtime=12020549
+CPU_PERIOD index=2 runtime=12020591
+CPU_PERIOD index=3 runtime=12017837
+CPU_PERIOD index=4 runtime=12018683
+CPU_PERIOD index=5 runtime=12009495
+CPU_PERIOD index=6 runtime=12028041
+CPU_PERIOD index=7 runtime=12031078
+CPU_PERIOD index=8 runtime=12020127
+CPU_PERIOD index=9 runtime=12032675
+CPU_PERIOD index=10 runtime=12023011
+CPU_TRACE quota=10 periods=11 tail=6055925
+CPU_RESULT ticks=222 iterations=611065000 ratio_bp=1945 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=140077868 peak=2617044 ratio=22.88%
+  Overshoot by period (index 0 onward): 2617044 2014612 2031734 2020000 2036682 2023732 2052069 2034628 2041389 2020527 2042514; final partial period: 0
+Trial 2 PASS: runtime=138955468 peak=2658594 ratio=19.35%
+  Overshoot by period (index 0 onward): 2658594 2027976 2040351 2020501 2019871 2017281 2016698 2037696 2011001 2012742 2010772; final partial period: 0
+Trial 3 PASS: runtime=139096186 peak=2277184 ratio=16.82%
+  Overshoot by period (index 0 onward): 2277184 2016774 2144282 2046095 2041603 2029116 2023344 2020074 2019560 2031910 2018135; final partial period: 0
+Trial 4 PASS: runtime=139676614 peak=2317871 ratio=19.18%
+  Overshoot by period (index 0 onward): 2317871 2031150 2024083 2021873 2019847 2025113 2031516 2037648 2036327 2034631 2047024; final partial period: 0
+Trial 5 PASS: runtime=139198319 peak=2920307 ratio=19.45%
+  Overshoot by period (index 0 onward): 2920307 2020549 2020591 2017837 2018683 2009495 2028041 2031078 2020127 2032675 2023011; final partial period: 0
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ 
+KẾT QUẢ: FAIL — Thiếu dấu hiệu đạt: Free memory: 133251072 bytes
+
+=== Console CPU lần đầu CPU-2-1.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-1.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 1
+CPU_CONFIG quota=2 period=20 workers=1 duration=222
+CPU_HOST ticks=222 iterations=1147060000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2633158
+CPU_PERIOD index=1 runtime=2004831
+CPU_PERIOD index=2 runtime=2004106
+CPU_PERIOD index=3 runtime=2003987
+CPU_PERIOD index=4 runtime=2003958
+CPU_PERIOD index=5 runtime=2003692
+CPU_PERIOD index=6 runtime=2002744
+CPU_PERIOD index=7 runtime=2005189
+CPU_PERIOD index=8 runtime=2002679
+CPU_PERIOD index=9 runtime=2002185
+CPU_PERIOD index=10 runtime=2004597
+CPU_PERIOD index=11 runtime=2004550
+CPU_TRACE quota=2 periods=12 tail=40712
+CPU_RESULT ticks=239 iterations=131390000 ratio_bp=1145 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2516681
+CPU_PERIOD index=1 runtime=2002965
+CPU_PERIOD index=2 runtime=2004652
+CPU_PERIOD index=3 runtime=2003411
+CPU_PERIOD index=4 runtime=2004674
+CPU_PERIOD index=5 runtime=2004992
+CPU_PERIOD index=6 runtime=2005910
+CPU_PERIOD index=7 runtime=2003867
+CPU_PERIOD index=8 runtime=2004605
+CPU_PERIOD index=9 runtime=2003956
+CPU_PERIOD index=10 runtime=2005251
+CPU_PERIOD index=11 runtime=2004225
+CPU_TRACE quota=2 periods=12 tail=44304
+CPU_RESULT ticks=239 iterations=141000000 ratio_bp=1229 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2459284
+CPU_PERIOD index=1 runtime=2003429
+CPU_PERIOD index=2 runtime=2004336
+CPU_PERIOD index=3 runtime=2005676
+CPU_PERIOD index=4 runtime=2006071
+CPU_PERIOD index=5 runtime=2004870
+CPU_PERIOD index=6 runtime=2005763
+CPU_PERIOD index=7 runtime=2006052
+CPU_PERIOD index=8 runtime=2007207
+CPU_PERIOD index=9 runtime=2008406
+CPU_PERIOD index=10 runtime=2003655
+CPU_PERIOD index=11 runtime=2003479
+CPU_TRACE quota=2 periods=12 tail=82805
+CPU_RESULT ticks=239 iterations=112870000 ratio_bp=983 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=2289838
+CPU_PERIOD index=1 runtime=2006098
+CPU_PERIOD index=2 runtime=2005534
+CPU_PERIOD index=3 runtime=2006154
+CPU_PERIOD index=4 runtime=2006646
+CPU_PERIOD index=5 runtime=2004807
+CPU_PERIOD index=6 runtime=2004949
+CPU_PERIOD index=7 runtime=2009060
+CPU_PERIOD index=8 runtime=2005302
+CPU_PERIOD index=9 runtime=2146384
+CPU_PERIOD index=10 runtime=2024953
+CPU_PERIOD index=11 runtime=2097133
+CPU_TRACE quota=2 periods=12 tail=202893
+CPU_RESULT ticks=240 iterations=104150000 ratio_bp=907 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=2592755
+CPU_PERIOD index=1 runtime=2008420
+CPU_PERIOD index=2 runtime=2006337
+CPU_PERIOD index=3 runtime=2011037
+CPU_PERIOD index=4 runtime=2047805
+CPU_PERIOD index=5 runtime=2018822
+CPU_PERIOD index=6 runtime=2038100
+CPU_PERIOD index=7 runtime=2034884
+CPU_PERIOD index=8 runtime=2068158
+CPU_PERIOD index=9 runtime=2004805
+CPU_PERIOD index=10 runtime=2005824
+CPU_PERIOD index=11 runtime=2005939
+CPU_TRACE quota=2 periods=12 tail=81219
+CPU_RESULT ticks=238 iterations=76490000 ratio_bp=666 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=24716388 peak=633158 ratio=11.45%
+  Overshoot by period (index 0 onward): 633158 4831 4106 3987 3958 3692 2744 5189 2679 2185 4597 4550; final partial period: 0
+Trial 2 PASS: runtime=24609493 peak=516681 ratio=12.29%
+  Overshoot by period (index 0 onward): 516681 2965 4652 3411 4674 4992 5910 3867 4605 3956 5251 4225; final partial period: 0
+Trial 3 PASS: runtime=24601033 peak=459284 ratio=9.83%
+  Overshoot by period (index 0 onward): 459284 3429 4336 5676 6071 4870 5763 6052 7207 8406 3655 3479; final partial period: 0
+Trial 4 PASS: runtime=24809751 peak=289838 ratio=9.07%
+  Overshoot by period (index 0 onward): 289838 6098 5534 6154 6646 4807 4949 9060 5302 146384 24953 97133; final partial period: 0
+Trial 5 PASS: runtime=24924105 peak=592755 ratio=6.66%
+  Overshoot by period (index 0 onward): 592755 8420 6337 11037 47805 18822 38100 34884 68158 4805 5824 5939; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=1 valid=5 peak=633158 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-2-2-lock.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-2.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-2-2.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x745852568190>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-2-2.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'iled to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-2-2.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 11
+child_fd: 11
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-2-2.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+
+=== Console CPU lần đầu CPU-2-2-retry.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-2-retry.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2586965000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2493075
+CPU_PERIOD index=1 runtime=2003037
+CPU_PERIOD index=2 runtime=3007425
+CPU_PERIOD index=3 runtime=2001989
+CPU_PERIOD index=4 runtime=2004225
+CPU_PERIOD index=5 runtime=3007742
+CPU_PERIOD index=6 runtime=3007599
+CPU_PERIOD index=7 runtime=2007217
+CPU_PERIOD index=8 runtime=2006317
+CPU_PERIOD index=9 runtime=2006864
+CPU_PERIOD index=10 runtime=2005297
+CPU_PERIOD index=11 runtime=2007309
+CPU_TRACE quota=2 periods=12 tail=79005
+CPU_RESULT ticks=239 iterations=133035000 ratio_bp=514 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2452491
+CPU_PERIOD index=1 runtime=3008591
+CPU_PERIOD index=2 runtime=2004939
+CPU_PERIOD index=3 runtime=2006589
+CPU_PERIOD index=4 runtime=3012540
+CPU_PERIOD index=5 runtime=2005609
+CPU_PERIOD index=6 runtime=3007569
+CPU_PERIOD index=7 runtime=3010960
+CPU_PERIOD index=8 runtime=2005677
+CPU_PERIOD index=9 runtime=2002003
+CPU_PERIOD index=10 runtime=3005733
+CPU_PERIOD index=11 runtime=2004518
+CPU_TRACE quota=2 periods=12 tail=91355
+CPU_RESULT ticks=239 iterations=155385000 ratio_bp=600 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2397156
+CPU_PERIOD index=1 runtime=3012688
+CPU_PERIOD index=2 runtime=3013841
+CPU_PERIOD index=3 runtime=3005667
+CPU_PERIOD index=4 runtime=3010923
+CPU_PERIOD index=5 runtime=3019778
+CPU_PERIOD index=6 runtime=3014357
+CPU_PERIOD index=7 runtime=3201926
+CPU_PERIOD index=8 runtime=3020881
+CPU_PERIOD index=9 runtime=3061096
+CPU_PERIOD index=10 runtime=3032169
+CPU_PERIOD index=11 runtime=3080238
+CPU_TRACE quota=2 periods=12 tail=312356
+CPU_RESULT ticks=239 iterations=129550000 ratio_bp=500 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3613895
+CPU_PERIOD index=1 runtime=3019409
+CPU_PERIOD index=2 runtime=3043728
+CPU_PERIOD index=3 runtime=3022267
+CPU_PERIOD index=4 runtime=2037134
+CPU_PERIOD index=5 runtime=3053054
+CPU_PERIOD index=6 runtime=3004431
+CPU_PERIOD index=7 runtime=2004514
+CPU_PERIOD index=8 runtime=2006175
+CPU_PERIOD index=9 runtime=2005467
+CPU_PERIOD index=10 runtime=2002558
+CPU_PERIOD index=11 runtime=3074684
+CPU_TRACE quota=2 periods=12 tail=120545
+CPU_RESULT ticks=239 iterations=87655000 ratio_bp=338 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3220230
+CPU_PERIOD index=1 runtime=2004499
+CPU_PERIOD index=2 runtime=3006039
+CPU_PERIOD index=3 runtime=3006694
+CPU_PERIOD index=4 runtime=2003726
+CPU_PERIOD index=5 runtime=2003975
+CPU_PERIOD index=6 runtime=3003868
+CPU_PERIOD index=7 runtime=3002988
+CPU_PERIOD index=8 runtime=2005822
+CPU_PERIOD index=9 runtime=2005264
+CPU_PERIOD index=10 runtime=2005304
+CPU_PERIOD index=11 runtime=2007907
+CPU_TRACE quota=2 periods=12 tail=57668
+CPU_RESULT ticks=240 iterations=122755000 ratio_bp=474 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=27637101 peak=1007742 ratio=5.14%
+  Overshoot by period (index 0 onward): 493075 3037 1007425 1989 4225 1007742 1007599 7217 6317 6864 5297 7309; final partial period: 0
+Trial 2 PASS: runtime=29618574 peak=1012540 ratio=6.00%
+  Overshoot by period (index 0 onward): 452491 1008591 4939 6589 1012540 5609 1007569 1010960 5677 2003 1005733 4518; final partial period: 0
+Trial 3 PASS: runtime=36183076 peak=1201926 ratio=5.00%
+  Overshoot by period (index 0 onward): 397156 1012688 1013841 1005667 1010923 1019778 1014357 1201926 1020881 1061096 1032169 1080238; final partial period: 0
+Trial 4 PASS: runtime=32007861 peak=1613895 ratio=3.38%
+  Overshoot by period (index 0 onward): 1613895 1019409 1043728 1022267 37134 1053054 1004431 4514 6175 5467 2558 1074684; final partial period: 0
+Trial 5 PASS: runtime=29333984 peak=1220230 ratio=4.74%
+  Overshoot by period (index 0 onward): 1220230 4499 1006039 1006694 3726 3975 1003868 1002988 5822 5264 5304 7907; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=2 valid=5 peak=1613895 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-2-2.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-2-retry.img,if=none,format=raw,id=x0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-baseline ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+cpuovershoot 2 2
+CPU_CONFIG quota=2 period=20 workers=2 duration=222
+CPU_HOST ticks=222 iterations=2586965000 status=PASS
+CPU_TRIAL number=1
+CPU_PERIOD index=0 runtime=2493075
+CPU_PERIOD index=1 runtime=2003037
+CPU_PERIOD index=2 runtime=3007425
+CPU_PERIOD index=3 runtime=2001989
+CPU_PERIOD index=4 runtime=2004225
+CPU_PERIOD index=5 runtime=3007742
+CPU_PERIOD index=6 runtime=3007599
+CPU_PERIOD index=7 runtime=2007217
+CPU_PERIOD index=8 runtime=2006317
+CPU_PERIOD index=9 runtime=2006864
+CPU_PERIOD index=10 runtime=2005297
+CPU_PERIOD index=11 runtime=2007309
+CPU_TRACE quota=2 periods=12 tail=79005
+CPU_RESULT ticks=239 iterations=133035000 ratio_bp=514 status=PASS
+CPU_TRIAL number=2
+CPU_PERIOD index=0 runtime=2452491
+CPU_PERIOD index=1 runtime=3008591
+CPU_PERIOD index=2 runtime=2004939
+CPU_PERIOD index=3 runtime=2006589
+CPU_PERIOD index=4 runtime=3012540
+CPU_PERIOD index=5 runtime=2005609
+CPU_PERIOD index=6 runtime=3007569
+CPU_PERIOD index=7 runtime=3010960
+CPU_PERIOD index=8 runtime=2005677
+CPU_PERIOD index=9 runtime=2002003
+CPU_PERIOD index=10 runtime=3005733
+CPU_PERIOD index=11 runtime=2004518
+CPU_TRACE quota=2 periods=12 tail=91355
+CPU_RESULT ticks=239 iterations=155385000 ratio_bp=600 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=2397156
+CPU_PERIOD index=1 runtime=3012688
+CPU_PERIOD index=2 runtime=3013841
+CPU_PERIOD index=3 runtime=3005667
+CPU_PERIOD index=4 runtime=3010923
+CPU_PERIOD index=5 runtime=3019778
+CPU_PERIOD index=6 runtime=3014357
+CPU_PERIOD index=7 runtime=3201926
+CPU_PERIOD index=8 runtime=3020881
+CPU_PERIOD index=9 runtime=3061096
+CPU_PERIOD index=10 runtime=3032169
+CPU_PERIOD index=11 runtime=3080238
+CPU_TRACE quota=2 periods=12 tail=312356
+CPU_RESULT ticks=239 iterations=129550000 ratio_bp=500 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=3613895
+CPU_PERIOD index=1 runtime=3019409
+CPU_PERIOD index=2 runtime=3043728
+CPU_PERIOD index=3 runtime=3022267
+CPU_PERIOD index=4 runtime=2037134
+CPU_PERIOD index=5 runtime=3053054
+CPU_PERIOD index=6 runtime=3004431
+CPU_PERIOD index=7 runtime=2004514
+CPU_PERIOD index=8 runtime=2006175
+CPU_PERIOD index=9 runtime=2005467
+CPU_PERIOD index=10 runtime=2002558
+CPU_PERIOD index=11 runtime=3074684
+CPU_TRACE quota=2 periods=12 tail=120545
+CPU_RESULT ticks=239 iterations=87655000 ratio_bp=338 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=3220230
+CPU_PERIOD index=1 runtime=2004499
+CPU_PERIOD index=2 runtime=3006039
+CPU_PERIOD index=3 runtime=3006694
+CPU_PERIOD index=4 runtime=2003726
+CPU_PERIOD index=5 runtime=2003975
+CPU_PERIOD index=6 runtime=3003868
+CPU_PERIOD index=7 runtime=3002988
+CPU_PERIOD index=8 runtime=2005822
+CPU_PERIOD index=9 runtime=2005264
+CPU_PERIOD index=10 runtime=2005304
+CPU_PERIOD index=11 runtime=2007907
+CPU_TRACE quota=2 periods=12 tail=57668
+CPU_RESULT ticks=240 iterations=122755000 ratio_bp=474 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=27637101 peak=1007742 ratio=5.14%
+  Overshoot by period (index 0 onward): 493075 3037 1007425 1989 4225 1007742 1007599 7217 6317 6864 5297 7309; final partial period: 0
+Trial 2 PASS: runtime=29618574 peak=1012540 ratio=6.00%
+  Overshoot by period (index 0 onward): 452491 1008591 4939 6589 1012540 5609 1007569 1010960 5677 2003 1005733 4518; final partial period: 0
+Trial 3 PASS: runtime=36183076 peak=1201926 ratio=5.00%
+  Overshoot by period (index 0 onward): 397156 1012688 1013841 1005667 1010923 1019778 1014357 1201926 1020881 1061096 1032169 1080238; final partial period: 0
+Trial 4 PASS: runtime=32007861 peak=1613895 ratio=3.38%
+  Overshoot by period (index 0 onward): 1613895 1019409 1043728 1022267 37134 1053054 1004431 4514 6175 5467 2558 1074684; final partial period: 0
+Trial 5 PASS: runtime=29333984 peak=1220230 ratio=4.74%
+  Overshoot by period (index 0 onward): 1220230 4499 1006039 1006694 3726 3975 1003868 1002988 5822 5264 5304 7907; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   YES     0/3        0/20             0/0
+3   YES     0/3        0/20             0/0
+4   YES     0/3        0/20             0/0
+5   YES     0/3        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=2 valid=5 peak=1613895 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-2-3.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-2-3.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-2-3.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x784b1847ead0>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-2-3.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'iled to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-2-3.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 217
+child_fd: 6
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-2-3.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+CPU_PERIOD index=0 runtime=3469895
+CPU_PERIOD index=1 runtime=3009982
+CPU_PERIOD index=2 runtime=3009833
+CPU_PERIOD index=3 runtime=3011718
+CPU_PERIOD index=4 runtime=3019905
+CPU_PERIOD index=5 runtime=4020050
+CPU_PERIOD index=6 runtime=4009627
+CPU_PERIOD index=7 runtime=3007140
+CPU_PERIOD index=8 runtime=3010566
+CPU_PERIOD index=9 runtime=4010184
+CPU_PERIOD index=10 runtime=3008992
+CPU_PERIOD index=11 runtime=3006313
+CPU_TRACE quota=2 periods=12 tail=83725
+CPU_RESULT ticks=239 iterations=151220000 ratio_bp=466 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=3495003
+CPU_PERIOD index=1 runtime=3010107
+CPU_PERIOD index=2 runtime=4009309
+CPU_PERIOD index=3 runtime=4017311
+CPU_PERIOD index=4 runtime=4014745
+CPU_PERIOD index=5 runtime=4012935
+CPU_PERIOD index=6 runtime=4013703
+CPU_PERIOD index=7 runtime=4014810
+CPU_PERIOD index=8 runtime=4018480
+CPU_PERIOD index=9 runtime=3018165
+CPU_PERIOD index=10 runtime=3018083
+CPU_PERIOD index=11 runtime=3020811
+CPU_TRACE quota=2 periods=12 tail=212293
+CPU_RESULT ticks=239 iterations=177855000 ratio_bp=548 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=4585322
+CPU_PERIOD index=1 runtime=4013351
+CPU_PERIOD index=2 runtime=4018545
+CPU_PERIOD index=3 runtime=4019992
+CPU_PERIOD index=4 runtime=3024128
+CPU_PERIOD index=5 runtime=3011868
+CPU_PERIOD index=6 runtime=3015952
+CPU_PERIOD index=7 runtime=3018395
+CPU_PERIOD index=8 runtime=3011807
+CPU_PERIOD index=9 runtime=3155836
+CPU_PERIOD index=10 runtime=4067653
+CPU_PERIOD index=11 runtime=4020121
+CPU_TRACE quota=2 periods=12 tail=151884
+CPU_RESULT ticks=239 iterations=106605000 ratio_bp=328 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=4838402
+CPU_PERIOD index=1 runtime=4048693
+CPU_PERIOD index=2 runtime=4031530
+CPU_PERIOD index=3 runtime=4012976
+CPU_PERIOD index=4 runtime=4065016
+CPU_PERIOD index=5 runtime=4040513
+CPU_PERIOD index=6 runtime=4041598
+CPU_PERIOD index=7 runtime=4065918
+CPU_PERIOD index=8 runtime=4098745
+CPU_PERIOD index=9 runtime=4010109
+CPU_PERIOD index=10 runtime=4030603
+CPU_PERIOD index=11 runtime=3007339
+CPU_TRACE quota=2 periods=12 tail=122570
+CPU_RESULT ticks=238 iterations=129495000 ratio_bp=399 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=40679956 peak=2997874 ratio=5.55%
+  Overshoot by period (index 0 onward): 1477552 2997874 1003416 2007956 1007301 1008911 1010235 2009078 1014249 1010466 1010191 1010323; final partial period: 0
+Trial 2 PASS: runtime=39677930 peak=2020050 ratio=4.66%
+  Overshoot by period (index 0 onward): 1469895 1009982 1009833 1011718 1019905 2020050 2009627 1007140 1010566 2010184 1008992 1006313; final partial period: 0
+Trial 3 PASS: runtime=43875755 peak=2018480 ratio=5.48%
+  Overshoot by period (index 0 onward): 1495003 1010107 2009309 2017311 2014745 2012935 2013703 2014810 2018480 1018165 1018083 1020811; final partial period: 0
+Trial 4 PASS: runtime=43114854 peak=2585322 ratio=3.28%
+  Overshoot by period (index 0 onward): 2585322 2013351 2018545 2019992 1024128 1011868 1015952 1018395 1011807 1155836 2067653 2020121; final partial period: 0
+Trial 5 PASS: runtime=48414012 peak=2838402 ratio=3.99%
+  Overshoot by period (index 0 onward): 2838402 2048693 2031530 2012976 2065016 2040513 2041598 2065918 2098745 2010109 2030603 1007339; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/4        0/20             0/0
+2   YES     0/4        0/20             0/0
+3   YES     0/4        0/20             0/0
+4   YES     0/4        0/20             0/0
+5   YES     0/4        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=2/20 workers=3 valid=5 peak=2997874 over_trials=0 over_samples=0 samples=65
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-5-1.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-5-1.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-1.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x784b1847ed50>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-5-1.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'iled to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-1.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 222
+child_fd: 6
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-5-1.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+CPU_PERIOD index=0 runtime=5216857
+CPU_PERIOD index=1 runtime=5010123
+CPU_PERIOD index=2 runtime=5008847
+CPU_PERIOD index=3 runtime=5010234
+CPU_PERIOD index=4 runtime=5009773
+CPU_PERIOD index=5 runtime=5009426
+CPU_PERIOD index=6 runtime=5012257
+CPU_PERIOD index=7 runtime=5013110
+CPU_PERIOD index=8 runtime=5013674
+CPU_PERIOD index=9 runtime=5014644
+CPU_PERIOD index=10 runtime=5012659
+CPU_TRACE quota=5 periods=11 tail=2034530
+CPU_RESULT ticks=222 iterations=336215000 ratio_bp=2835 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=5504302
+CPU_PERIOD index=1 runtime=5010655
+CPU_PERIOD index=2 runtime=5013623
+CPU_PERIOD index=3 runtime=5016636
+CPU_PERIOD index=4 runtime=5012993
+CPU_PERIOD index=5 runtime=5007532
+CPU_PERIOD index=6 runtime=5003599
+CPU_PERIOD index=7 runtime=5015440
+CPU_PERIOD index=8 runtime=5024139
+CPU_PERIOD index=9 runtime=5003426
+CPU_PERIOD index=10 runtime=5005015
+CPU_TRACE quota=5 periods=11 tail=2099212
+CPU_RESULT ticks=222 iterations=321020000 ratio_bp=2707 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=5875716
+CPU_PERIOD index=1 runtime=5010129
+CPU_PERIOD index=2 runtime=5006484
+CPU_PERIOD index=3 runtime=5012454
+CPU_PERIOD index=4 runtime=5019223
+CPU_PERIOD index=5 runtime=5018035
+CPU_PERIOD index=6 runtime=5008037
+CPU_PERIOD index=7 runtime=5006610
+CPU_PERIOD index=8 runtime=5007309
+CPU_PERIOD index=9 runtime=5014335
+CPU_PERIOD index=10 runtime=5009069
+CPU_TRACE quota=5 periods=11 tail=3144251
+CPU_RESULT ticks=222 iterations=281040000 ratio_bp=2370 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=5399595
+CPU_PERIOD index=1 runtime=5026243
+CPU_PERIOD index=2 runtime=5002467
+CPU_PERIOD index=3 runtime=5068240
+CPU_PERIOD index=4 runtime=5086149
+CPU_PERIOD index=5 runtime=5093208
+CPU_PERIOD index=6 runtime=5013486
+CPU_PERIOD index=7 runtime=5008016
+CPU_PERIOD index=8 runtime=5051794
+CPU_PERIOD index=9 runtime=5013434
+CPU_PERIOD index=10 runtime=5029226
+CPU_TRACE quota=5 periods=11 tail=3614449
+CPU_RESULT ticks=222 iterations=188460000 ratio_bp=1589 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=57994822 peak=525378 ratio=26.13%
+  Overshoot by period (index 0 onward): 525378 13531 14821 7885 11963 9994 9365 9873 8053 7728 5752; final partial period: 0
+Trial 2 PASS: runtime=57366134 peak=216857 ratio=28.35%
+  Overshoot by period (index 0 onward): 216857 10123 8847 10234 9773 9426 12257 13110 13674 14644 12659; final partial period: 0
+Trial 3 PASS: runtime=57716572 peak=504302 ratio=27.07%
+  Overshoot by period (index 0 onward): 504302 10655 13623 16636 12993 7532 3599 15440 24139 3426 5015; final partial period: 0
+Trial 4 PASS: runtime=59131652 peak=875716 ratio=23.70%
+  Overshoot by period (index 0 onward): 875716 10129 6484 12454 19223 18035 8037 6610 7309 14335 9069; final partial period: 0
+Trial 5 PASS: runtime=59406307 peak=399595 ratio=15.89%
+  Overshoot by period (index 0 onward): 399595 26243 2467 68240 86149 93208 13486 8016 51794 13434 29226; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/2        0/20             0/0
+2   YES     0/2        0/20             0/0
+3   YES     0/2        0/20             0/0
+4   YES     0/2        0/20             0/0
+5   YES     0/2        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=5/20 workers=1 valid=5 peak=875716 over_trials=0 over_samples=0 samples=60
+
+KẾT QUẢ: PASS
+
+=== Console CPU lần đầu CPU-5-2.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-5-2.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-2.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x745852569090>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-5-2.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'iled to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-2.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 34
+child_fd: 8
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-5-2.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:CPU_PERIOD index=0 runtime=6747209
+CPU_PERIOD index=1 runtime=6062199
+CPU_PERIOD index=2 runtime=6089324
+CPU_PERIOD index=3 runtime=6039138
+CPU_PERIOD index=4 runtime=6006800
+CPU_PERIOD index=5 runtime=6006210
+CPU_PERIOD index=6 runtime=6003917
+CPU_PERIOD index=7 runtime=6005513
+CPU_PERIOD index=8 runtime=6022320
+CPU_PERIOD index=9 runtime=6004758
+CPU_PERIOD index=10 runtime=6019484
+CPU_TRACE quota=5 periods=11 tail=4286955
+CPU_RESULT ticks=222 iterations=247445000 ratio_bp=954 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=6185147
+CPU_PERIOD index=1 runtime=6019811
+CPU_PERIOD index=2 runtime=6006373
+CPU_PERIOD index=3 runtime=6010278
+CPU_PERIOD index=4 runtime=6004762
+CPU_PERIOD index=5 runtime=6003887
+CPU_PERIOD index=6 runtime=6014944
+CPU_PERIOD index=7 runtime=6012670
+CPU_PERIOD index=8 runtime=6011779
+CPU_PERIOD index=9 runtime=6007930
+CPU_PERIOD index=10 runtime=6012322
+CPU_TRACE quota=5 periods=11 tail=3334629
+CPU_RESULT ticks=222 iterations=319715000 ratio_bp=1233 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=6499518
+CPU_PERIOD index=1 runtime=6007155
+CPU_PERIOD index=2 runtime=6008231
+CPU_PERIOD index=3 runtime=6008957
+CPU_PERIOD index=4 runtime=6003501
+CPU_PERIOD index=5 runtime=6015589
+CPU_PERIOD index=6 runtime=6010959
+CPU_PERIOD index=7 runtime=6011318
+CPU_PERIOD index=8 runtime=6016318
+CPU_PERIOD index=9 runtime=6022072
+CPU_PERIOD index=10 runtime=6014359
+CPU_TRACE quota=5 periods=11 tail=3958763
+CPU_RESULT ticks=222 iterations=368405000 ratio_bp=1421 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=71586301 peak=1552871 ratio=12.47%
+  Overshoot by period (index 0 onward): 1552871 999922 1013406 1010881 1013980 1017950 1010235 1016141 1013472 1011200 1009580; final partial period: 0
+Trial 2 PASS: runtime=73073248 peak=1150231 ratio=9.09%
+  Overshoot by period (index 0 onward): 1082879 1018388 1002970 1033360 1133523 1109591 1115333 1116726 1016113 1049039 1092307 1150231; final partial period: 0
+Trial 3 PASS: runtime=71293827 peak=1747209 ratio=9.54%
+  Overshoot by period (index 0 onward): 1747209 1062199 1089324 1039138 1006800 1006210 1003917 1005513 1022320 1004758 1019484; final partial period: 0
+Trial 4 PASS: runtime=69624532 peak=1185147 ratio=12.33%
+  Overshoot by period (index 0 onward): 1185147 1019811 1006373 1010278 1004762 1003887 1014944 1012670 1011779 1007930 1012322; final partial period: 0
+Trial 5 PASS: runtime=70576740 peak=1499518 ratio=14.21%
+  Overshoot by period (index 0 onward): 1499518 1007155 1008231 1008957 1003501 1015589 1010959 1011318 1016318 1022072 1014359; final partial period: 0
+test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ 
+KẾT QUẢ: FAIL — Thiếu dấu hiệu đạt: Free memory: 133251072 bytes
+
+=== Console CPU lần đầu CPU-5-3.log ===
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 -drive file=/tmp/scrum110-b.ePh4pc/CPU-5-3.img,if=none,format=raw,id=x0
+qemu-system-riscv64: -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0: Failed to get "write" lock
+Is another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-3.img]?
+
+KẾT QUẢ: FAIL — End Of File (EOF). Exception style platform.
+<pexpect.pty_spawn.spawn object at 0x784b1847f110>
+command: /usr/bin/qemu-system-riscv64
+args: [b'/usr/bin/qemu-system-riscv64', b'-machine', b'virt', b'-bios', b'none', b'-kernel', b'kernel/kernel', b'-m', b'128M', b'-smp', b'3', b'-nographic', b'-global', b'virtio-mmio.force-legacy=false', b'-device', b'virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0', b'-drive', b'file=/tmp/scrum110-b.ePh4pc/CPU-5-3.img,if=none,format=raw,id=x0']
+buffer (last 100 chars): ''
+before (last 100 chars): 'iled to get "write" lock\r\nIs another process using the image [/tmp/scrum110-b.ePh4pc/CPU-5-3.img]?\r\n'
+after: <class 'pexpect.exceptions.EOF'>
+match: None
+match_index: None
+exitstatus: None
+flag_eof: True
+pid: 234
+child_fd: 6
+closed: False
+timeout: 210
+delimiter: <class 'pexpect.exceptions.EOF'>
+logfile: None
+logfile_read: <_io.TextIOWrapper name='/tmp/scrum110-b.ePh4pc/CPU-5-3.log' mode='w' encoding='UTF-8'>
+logfile_send: None
+maxread: 2000
+ignorecase: False
+searchwindowsize: None
+delaybeforesend: 0.05
+delayafterclose: 0.1
+delayafterterminate: 0.1
+searcher: searcher_re:
+    0: re.compile('(?m)^\\$ ')
+    1: re.compile('panic:')
+CPU_PERIOD index=0 runtime=7345190
+CPU_PERIOD index=1 runtime=7059674
+CPU_PERIOD index=2 runtime=7082224
+CPU_PERIOD index=3 runtime=7092454
+CPU_PERIOD index=4 runtime=7063546
+CPU_PERIOD index=5 runtime=6007772
+CPU_PERIOD index=6 runtime=7099975
+CPU_PERIOD index=7 runtime=7144927
+CPU_PERIOD index=8 runtime=7096835
+CPU_PERIOD index=9 runtime=7143235
+CPU_PERIOD index=10 runtime=7111242
+CPU_PERIOD index=11 runtime=6313880
+CPU_TRACE quota=5 periods=12 tail=133381
+CPU_RESULT ticks=239 iterations=248130000 ratio_bp=871 status=PASS
+CPU_TRIAL number=3
+CPU_PERIOD index=0 runtime=7288376
+CPU_PERIOD index=1 runtime=7093351
+CPU_PERIOD index=2 runtime=7211741
+CPU_PERIOD index=3 runtime=6162252
+CPU_PERIOD index=4 runtime=7190775
+CPU_PERIOD index=5 runtime=7170674
+CPU_PERIOD index=6 runtime=7033698
+CPU_PERIOD index=7 runtime=7082362
+CPU_PERIOD index=8 runtime=7047009
+CPU_PERIOD index=9 runtime=7013554
+CPU_PERIOD index=10 runtime=7066003
+CPU_PERIOD index=11 runtime=6588925
+CPU_TRACE quota=5 periods=12 tail=385162
+CPU_RESULT ticks=239 iterations=254410000 ratio_bp=893 status=PASS
+CPU_TRIAL number=4
+CPU_PERIOD index=0 runtime=7959033
+CPU_PERIOD index=1 runtime=7016820
+CPU_PERIOD index=2 runtime=6009648
+CPU_PERIOD index=3 runtime=6011939
+CPU_PERIOD index=4 runtime=6007372
+CPU_PERIOD index=5 runtime=6011387
+CPU_PERIOD index=6 runtime=7010434
+CPU_PERIOD index=7 runtime=7015334
+CPU_PERIOD index=8 runtime=6053150
+CPU_PERIOD index=9 runtime=6007337
+CPU_PERIOD index=10 runtime=7047983
+CPU_PERIOD index=11 runtime=6023117
+CPU_TRACE quota=5 periods=12 tail=170818
+CPU_RESULT ticks=240 iterations=310530000 ratio_bp=1090 status=PASS
+CPU_TRIAL number=5
+CPU_PERIOD index=0 runtime=7285621
+CPU_PERIOD index=1 runtime=7007815
+CPU_PERIOD index=2 runtime=6011850
+CPU_PERIOD index=3 runtime=6011525
+CPU_PERIOD index=4 runtime=7011073
+CPU_PERIOD index=5 runtime=7009870
+CPU_PERIOD index=6 runtime=7012057
+CPU_PERIOD index=7 runtime=7007037
+CPU_PERIOD index=8 runtime=7037749
+CPU_PERIOD index=9 runtime=7013795
+CPU_PERIOD index=10 runtime=7011453
+CPU_TRACE quota=5 periods=11 tail=4688275
+CPU_RESULT ticks=222 iterations=285185000 ratio_bp=1001 status=PASS
+CPU_DONE failures=0
+$ Trial 1 PASS: runtime=78573523 peak=2112530 ratio=9.27%
+  Overshoot by period (index 0 onward): 2037455 2075618 1062309 2043522 1058803 1023370 1025085 1045734 2091481 2084177 2112530 871964; final partial period: 0
+Trial 2 PASS: runtime=83694335 peak=2345190 ratio=8.71%
+  Overshoot by period (index 0 onward): 2345190 2059674 2082224 2092454 2063546 1007772 2099975 2144927 2096835 2143235 2111242 1313880; final partial period: 0
+Trial 3 PASS: runtime=84333882 peak=2288376 ratio=8.93%
+  Overshoot by period (index 0 onward): 2288376 2093351 2211741 1162252 2190775 2170674 2033698 2082362 2047009 2013554 2066003 1588925; final partial period: 0
+Trial 4 PASS: runtime=78344372 peak=2959033 ratio=10.90%
+  Overshoot by period (index 0 onward): 2959033 2016820 1009648 1011939 1007372 1011387 2010434 2015334 1053150 1007337 2047983 1023117; final partial period: 0
+Trial 5 PASS: runtime=80108120 peak=2285621 ratio=10.01%
+  Overshoot by period (index 0 onward): 2285621 2007815 1011850 1011525 2011073 2009870 2012057 2007037 2037749 2013795 2011453; final partial period: 0
+container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/4        0/20             0/0
+2   YES     0/4        0/20             0/0
+3   YES     0/4        0/20             0/0
+4   YES     0/4        0/20             0/0
+5   YES     0/4        0/20             0/0
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 2/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ container-run -d 4
+container-run: container 4 destroyed
+$ container-run -d 5
+container-run: container 5 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133246976 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+SOAK_SAMPLE cpu-after ram=133246976 used_process_slots=3 free_process_slots=61 proc_count=3 pages_used=14 free_container_slots=7/7 HOST_OK
+CPU_FINAL quota=5/20 workers=3 valid=5 peak=2959033 over_trials=0 over_samples=0 samples=64
+
+KẾT QUẢ: PASS
