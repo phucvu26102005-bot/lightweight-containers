@@ -1,0 +1,643 @@
+SCRUM-112 — Chạy thử demo 4.2 và 4.3 — Vũ Hoàng Phúc
+Ngày 07/12/2026 (UTC+7)
+Nhánh scrum-99-100, HEAD 880c2158084dfae3f1f1048dc4f46c961f37f5cc.
+Nguồn duyệt SCRUM-109: xác nhận của đồng đội do người yêu cầu chuyển tiếp trong phiên SCRUM-110 giai đoạn B.
+HEAD trùng snapshot. git diff --check đạt, diff đã stage rỗng, diff tracked trước demo chỉ có tài liệu.
+Trạng thái và thống kê diff trước khi chạy:
+# branch.oid 880c2158084dfae3f1f1048dc4f46c961f37f5cc
+# branch.head scrum-99-100
+1 .M N... 100644 100644 100644 4f181ebd7e83c0fa3726b93f91611cbbd137c713 4f181ebd7e83c0fa3726b93f91611cbbd137c713 docs/integration_test_matrix.md
+1 .M N... 100644 100644 100644 254d734ec3eb5a1c1e6e34447b210e49e80feb9c 254d734ec3eb5a1c1e6e34447b210e49e80feb9c docs/week2_handoff_files/architecture_review_scrum64.md
+? docs/week7_handoff_files/SCRUM-110_handoff.md
+? docs/week7_handoff_files/SCRUM-110_preliminary_regression.txt
+? docs/week7_handoff_files/SCRUM-110_preliminary_soak.txt
+? docs/week7_handoff_files/week7_final_regression.txt
+? docs/week7_handoff_files/week7_soak_test.txt
+
+ docs/integration_test_matrix.md                         | 11 +++++++++++
+ docs/week2_handoff_files/architecture_review_scrum64.md |  2 +-
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+Đối chiếu SCRUM-110 giai đoạn B và integration_test_matrix.md: T01–T16 đạt 16/16, soak đạt 3/3.
+Xuất git archive 880c2158084dfae3f1f1048dc4f46c961f37f5cc vào /tmp/scrum112.jXuqFY/base.
+Build: make -j4 CPUS=3 kernel/kernel fs.img.
+Sao chép base/fs.img thành demo.img dùng riêng cho lượt chạy. QEMU virt, 3 hart, 128 MiB, BIOS none, đĩa virtio.
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.3)
+riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0
+adad8541572acd67286088c28c2001d67771871ca6a7e1099ea3e933221fcdb1  base/kernel/kernel
+5066fcb8f1da3133408c3eef2db0b3f08396a6a5eaaf01be86fb7e646dfc8ae1  base/fs.img
+Kernel và ảnh nguồn có cùng SHA-256 với bản chuẩn SCRUM-110 giai đoạn B.
+Đo trước demo đầu, sau setupc1, rồi đo lại sau từng demo.
+NPROC=64. Số slot trống bằng 64 trừ số đang dùng. Hàng ID 0 của container-run -l là host.
+Sau mỗi demo, hệ thống trả HOST_OK, RAM trống về 133.251.072 byte, có 3 slot tiến trình dùng, 61 slot trống, proc_count host=3, pages_used host=14 và 7/7 slot container trống. Mọi descriptor còn active đều được kiểm proc_count=0 và pages_used=0 trước khi hủy. Shell trở lại sau mọi lệnh. Không ghi nhận panic hay deadlock trong phạm vi demo.
+
+Các dòng === 4.x === đánh dấu ranh giới do bộ ghi thêm. Dữ liệu console bên dưới giữ nguyên.
+
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 3 -nographic -global virtio-mmio.force-legacy=false -drive file=/tmp/scrum112.jXuqFY/demo.img,if=none,format=raw,id=x0 -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+hart 2 starting
+hart 1 starting
+init: starting sh
+$ setupc1
+PASS: /c1 root fixture ready
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-A ===
+container-run -k -v -p 3 /c1 /echo SCRUM112_KEEP
+container-run: container 1 created
+SCRUM112_KEEP
+container-run: container 1 finished (proc_count=0, cpu_used=0, pages_used=0)
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/0
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 6/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -v -p 3 /c1 /echo SCRUM112_REUSE
+container-run: container 1 created
+SCRUM112_REUSE
+container-run: container 1 finished (proc_count=0, cpu_used=0, pages_used=0)
+container-run: container 1 destroyed
+$ lifetest
+PASS create-destroy-reuse
+PASS 100-create-enter-exit-destroy-cycles
+PASS destroy-live-process
+PASS destroy-zombie-before-wait
+PASS destroy-from-inside
+PASS destroy-twice
+PASS invalid-destroy-ids
+PASS fresh-slot-state
+Lifecycle tests: 0 failure(s)
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-B ===
+ctest
+
+=== Container Test ===
+
+[Test 1] Host container
+Container 0: count=3, max=0, active=1, max_pages=0, pages_used=14
+
+[Test 2] Create container
+Created container ID: 1
+Container 1: count=0, max=3, active=1, max_pages=0, pages_used=0
+[Test 2b] Memory quota configuration
+PASS: max_pages read back through cont_info
+PASS: negative memory quota rejected
+
+[Test 3] Invalid container limit
+PASS: negative limit rejected
+
+[Test 4] Enter container
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+PASS: container cannot configure memory quota
+
+[Test 5] Process quota
+Created child PID 2
+Created child PID 3
+fork returned -1 at attempt 3
+Container 1: count=3, max=3, active=1, max_pages=64, pages_used=15
+
+[Test 6] Reap children
+Child reaped
+Child reaped
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+[Test 7] Fork after quota release
+PASS: fork succeeded after quota release
+Container 1: count=1, max=3, active=1, max_pages=64, pages_used=5
+
+=== Container Test Finished: 0 failures ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/3        0/20             0/64
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 6/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-B-bo-sung ===
+forkbombtest
+=== T06 FORK BOMB CONTAINMENT TEST ===
+FORK_SAMPLE: proc=0 limit=8 pages=0
+HOST_PROGRESS: tick=192
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=197
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=202
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=207
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=212
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=217
+FORK_SAMPLE: proc=8 limit=8 pages=32
+HOST_PROGRESS: tick=222
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=227
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=232
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=237
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=242
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=247
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=252
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=257
+FORK_SAMPLE: proc=1 limit=8 pages=4
+HOST_PROGRESS: tick=262
+FORK_RESULT: accepted=7 rejected=9 peak=8
+PASS: bounded fork pressure contained
+PASS: process and memory recovered
+=== T06 FORK BOMB TEST: 0 failures ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/8        0/20             0/0
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 6/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-C ===
+pidns_test
+=== T03 PID namespace ===
+T03-04 host getpid: PASS
+T03-01 distinct host-visible leader PIDs: PASS
+T03-02 two independent namespace PID 1s: PASS
+T03-03/04 allocation/getpid: leaders PID 1, workers PID 2, three unique children each
+T03-05/06 namespace A kill and wait: PASS
+T03-06/08 namespace B isolation and kill: PASS
+T03-07 namespace-init exit/reap: PASS
+=== T03 result: 0 failure(s) ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/0        0/20             0/0
+2   YES     0/0        0/20             0/0
+3   YES     0/0        0/20             0/0
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 4/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-D ===
+roottest
+=== ROOT DIRECTORY TEST ===
+PASS: open outside file before chroot
+PASS: set container root
+PASS: container root can only be set once
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: blocked ../outside.txt
+PASS: blocked outside.txt
+PASS: chdir .. stays at container root
+PASS: open test.txt
+PASS: container child entered with isolated paths
+PASS: container info shows entered child is active
+PASS: setroot rejects configured root while child is active
+PASS: container child rejects host paths and resets cwd
+PASS: host can still open /outside.txt
+PASS: chroot /c1
+PASS: chdir /
+PASS: pre-opened fd remains usable after chroot
+PASS: open /test.txt
+PASS: open test.txt
+PASS: open /../test.txt
+PASS: open /../../test.txt
+PASS: blocked /outside.txt
+PASS: blocked /../outside.txt
+PASS: blocked /../../outside.txt
+PASS: create file inside root
+PASS: unlink file inside root
+PASS: link file inside root
+PASS: open /linked.txt
+PASS: unlink linked file inside root
+PASS: link with parent traversal stays in root
+PASS: open /bounded_link.txt
+PASS: unlink bounded link
+PASS: unlink outside file remains blocked
+PASS: mkdir final dotdot rejected
+PASS: create directory for final dotdot test
+PASS: unlink final dotdot rejected
+PASS: remove test directory
+PASS: forked child retains root boundary
+PASS: chdir .. at root
+PASS: open test.txt
+INSIDE_EXEC_OK
+PASS: exec inside root
+PASS: blocked exec outside root
+PASS: exec outside root blocked
+PASS: open /test.txt
+PASS: blocked /outside.txt
+PASS: cont_enter applies container root
+=== ROOT TEST FINISHED: 0 failures ===
+$ chroottest /c1
+Changing root to: /c1
+chroot succeeded
+chdir to new root succeeded
+$ ptest_neg
+=== CONTAINER PERMISSION TEST ===
+PASS: host chroot rejects regular file
+PASS: host chroot rejects missing path
+PASS: cont_info rejects negative id
+PASS: cont_info rejects out-of-range id
+PASS: host cont_info works
+PASS: host may enter the current host container
+PASS: same-container enter does not change process count
+PASS: host can create a container
+PASS: new container info is available
+PASS: host cannot enter a container without a root
+PASS: rejected rootless entry does not reserve a process slot
+PASS: host container root cannot be configured
+PASS: host can configure a root before entry
+PASS: host can enter the new container
+PASS: container cannot create a container
+PASS: container cannot enter host
+PASS: container cannot enter another container
+PASS: container cannot chroot
+PASS: container cannot set a root
+PASS: container cannot set CPU quota
+PASS: container cannot set memory quota
+PASS: cont_info remains available inside container
+PASS: cont_info for host remains available inside container
+=== PERMISSION TEST FINISHED: 0 failures ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/8        0/20             0/0
+2   YES     0/8        0/20             0/0
+3   YES     0/8        0/20             0/0
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 4/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ container-run -d 3
+container-run: container 3 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.2-E ===
+mkdir /fdroot
+$ copyfile /fdprobe /fdroot/fdprobe
+Copy completed
+$ echo FD_ISOLATION_SENTINEL > /outside.txt
+$ fdprobe launch closed
+FDPROBE_SETUP path=/outside.txt fd=3 inode=53 bytes=22
+FDPROBE_STDOUT fd=1
+FDPROBE_STDERR fd=2
+FDPROBE_FD3 read=-1 fstat=-1 inode=-1 marker_match=0
+FDPROBE_CHECK stdin=1 stdout=1 stderr=1 outside_hidden=1
+FDPROBE_RESULT expected=closed status=PASS
+container-run: container 1 destroyed
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.3-A ===
+memquotatest
+
+=== SCRUM-94 MEMORY QUOTA TEST ===
+
+[T07.1] Initial accounting
+PASS: Initial physical pages accounted
+Container 1: proc=1/8 pages=5/32
+
+[T07.2] Eager allocation
+PASS: Eager allocation of 4 pages
+PASS: Accounting increased by 4 pages
+Container 1: proc=1/8 pages=9/32
+
+[T09.1] Shrink eager memory
+PASS: Heap shrink succeeded
+PASS: Eager pages released
+
+[T07.3] Lazy allocation
+PASS: Lazy reservation consumes no physical pages
+PASS: Only 2 touched pages accounted
+Container 1: proc=1/8 pages=7/32
+PASS: Lazy heap shrink succeeded
+PASS: Only allocated lazy pages released
+
+[T08.1] Allocation above quota
+PASS: Allocation above quota rejected
+PASS: No quota leak after rejected allocation
+
+[T08.2] Fork above memory quota
+PASS: Memory quota fully occupied
+PASS: Fork rejected by memory quota
+PASS: No quota leak after rejected fork
+
+[T08.5] Exec above memory quota
+PASS: Exec rejected when no free quota
+PASS: Old image preserved after exec failure
+PASS: Release filled memory
+PASS: Memory returned to baseline
+
+[T09.3] Fork and wait recovery
+PASS: Fork succeeds after quota recovery
+PASS: Child successfully reaped
+PASS: Child memory fully reclaimed
+
+[T08.4] Lazy allocation above quota
+PASS: Created usertrap(): unexpected scause 0xf pid=193
+l            sepc=0x558 stval=0x1b000
+azy allocation test child
+PASS: Lazy quota violation terminated child
+PASS: Lazy violation memory reclaimed
+Container 1: proc=1/8 pages=5/32
+
+Container tests: 0 failures
+PASS: Container internal tests completed
+
+[T09.4] Full container recovery
+PASS: Container pages_used returned to zero
+PASS: Container proc_count returned to zero
+Container 1: proc=0/8 pages=0/32
+
+[T08.3] Entry above memory quota
+PASS: PID unchanged after rejected entry
+PASS: Rejected entry leaves target unchanged
+
+=== MEMORY QUOTA TEST: 0 failures ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/8        0/20             0/32
+2   YES     0/8        0/20             0/1
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 5/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ container-run -d 2
+container-run: container 2 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
+=== 4.3-B ===
+cputest
+=== CPU QUOTA TEST (200 ticks, period 20, quota 5) ===
+cont_info before workload: id=1 period=20 quota=5 used=0
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 440
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 460
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 480
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 500
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 520
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 540
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 560
+cont_info during workload: id=1 period=20 quota=5 used=6
+HOST_PROGRESS: tick 580
+cont_info during workload: id=1 period=20 quota=5 used=6
+HOST_PROGRESS: tick 600
+cont_info during workload: id=1 period=20 quota=5 used=5
+HOST_PROGRESS: tick 620
+cont_info during workload: id=1 period=20 quota=5 used=1
+A window 1 (20 ticks): 12280000 iterations
+A window 2 (20 ticks): 9681000 iterations
+A window 3 (20 ticks): 11763000 iterations
+A window 4 (20 ticks): 10638000 iterations
+A window 5 (20 ticks): 11931000 iterations
+A window 6 (20 ticks): 10285000 iterations
+A window 7 (20 ticks): 10109000 iterations
+A window 8 (20 ticks): 12469000 iterations
+A window 9 (20 ticks): 11703000 iterations
+A window 10 (20 ticks): 10723000 iterations
+RESULT: container A iterations=111582000 zero_windows=0
+RESULT: host B iterations=399948000
+cont_info after workload: id=1 period=20 quota=5 used=1
+=== CPU QUOTA TEST PASS ===
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   YES     0/0        5/20             0/0
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 6/7
+$ container-run -d 1
+container-run: container 1 destroyed
+$ test_sysinfo
+=== SYSTEM RESOURCE INFORMATION ===
+Free memory: 133251072 bytes
+Used process slots: 3
+PASS: sysinfo syscall
+$ container-run -l
+ID  ACTIVE  PROCS/MAX  CPU_QUOTA/PERIOD  MEM_PAGES/MAX
+0   YES     3/0        0/20             14/0
+1   NO      -          -                 -
+2   NO      -          -                 -
+3   NO      -          -                 -
+4   NO      -          -                 -
+5   NO      -          -                 -
+6   NO      -          -                 -
+7   NO      -          -                 -
+Free container slots: 7/7
+$ echo HOST_OK
+HOST_OK
+$ 
