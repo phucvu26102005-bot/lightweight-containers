@@ -1,0 +1,32 @@
+SCRUM-111 — Final Performance Evaluation
+
+Trạng thái: Hoàn tất từ dữ liệu SCRUM-106 đã có. Không chạy lại benchmark vì đã có đủ 5 boot độc lập cho mỗi kernel, đúng tham số và cấu hình đo.
+
+Phiên bản:
+- Baseline tuần 3: 0718ae5f611454de4d4ace36239ddfad8b293dc0
+- Kernel đo tuần 6: 006f1273bd3a8e902f84e4eeb348acaec4c09dc4
+- Snapshot cuối tuần 7: fecee36 (kernel/, user/ và Makefile trùng với phiên bản đã đo)
+
+Môi trường mỗi lần chạy:
+- QEMU 10.2.1, machine virt, RAM 128 MiB, 3 harts, -bios none, -nographic, virtio-mmio.
+- Build worktree riêng; FSSIZE=4000 cho cả hai image. Baseline gốc là FSSIZE=2000 nên chỉ chuẩn hóa trong worktree tạm, không sửa commit baseline.
+- Năm boot QEMU độc lập mỗi kernel, chạy xen kẽ; bench_cpu 100 ticks, bench_mem 32 trang, bench_proc 100 fork/wait.
+- Thống kê: mean và sample SD (ddof=1, n=5). Relative delta=(integrated-baseline)/baseline*100%.
+
+Kết quả mean ± SD:
+Metric | Baseline | Integrated | Relative delta
+bench_cpu iterations/100 ticks | 592903.2 ± 22488.57 | 613364.6 ± 26574.78 | +3.451%
+bench_cpu elapsed ticks | 100 ± 0 | 100 ± 0 | 0%
+bench_mem bytes used | 131072 ± 0 | 131072 ± 0 | 0%
+bench_mem bytes recovered | 131072 ± 0 | 131072 ± 0 | 0%
+bench_mem free RAM before | 133255168 ± 0 | 133251072 ± 0 | -0.003074%
+bench_proc successful forks/100 | 100 ± 0 | 100 ± 0 | 0%
+bench_proc elapsed ticks | 1 ± 0 | 1 ± 0 | 0%
+
+CPU chênh lệch mean nhỏ hơn SD của từng nhóm; chưa phân biệt được với độ dao động đo. Memory benchmark không đo latency. Process benchmark chạy ngoài container nên không đo PID translation. Không quy nguyên nhân cho các chênh lệch quan sát được.
+
+Raw logs:
+- Baseline: docs/test_evidence/scrum106_week3_run1.txt ... scrum106_week3_run5.txt
+- Integrated: docs/test_evidence/scrum106_integrated_run1.txt ... scrum106_integrated_run5.txt
+- Báo cáo chi tiết: docs/test_evidence/performance_week7.md
+- Evidence gốc: docs/test_evidence/overhead_week6.md và docs/week6_handoff_files/SCRUM-106_benchmark.txt
