@@ -176,3 +176,17 @@ Worker tiến triển trong mọi lượt hợp lệ, `cputest` đạt 10/10 c�
 ## 9. Cập nhật T09 tuần 6 — SCRUM-104
 
 SCRUM-104 hoàn tất bằng chứng physical OOM còn thiếu của SCRUM-103. Bốn ca M01–M04 đạt 3/3 lượt mỗi ca trên QEMU 3 hart, 128 MiB. Mỗi lượt ghi nhận một lần `kalloc() == 0` trong worker đích, đường gọi được đối chiếu bằng stack trace của đúng build, và kiểm tra rollback/reap cùng khả năng tiếp tục của shell. Kết luận này thay thế trạng thái INCONCLUSIVE lịch sử của SCRUM-103; harness gốc vẫn in nhãn INCONCLUSIVE do không tiêu thụ trace chẩn đoán. Xem [handoff](week6_handoff_files/SCRUM-104_handoff.md) và [bằng chứng đầy đủ](week6_handoff_files/T09_physical_oom_validation.txt).
+## 10. Hồi quy cuối và ổn định tài nguyên tuần 7 — SCRUM-110 giai đoạn B
+
+Snapshot 880c2158084dfae3f1f1048dc4f46c961f37f5cc trên nhánh scrum-99-100 đã được SCRUM-109 chấp thuận theo xác nhận của đồng đội do người yêu cầu chuyển tiếp. Kernel và user programs được build từ bản xuất git archive. Guest chạy QEMU 3 hart, RAM 128 MiB, ảnh đĩa thử riêng. [Bàn giao SCRUM-110](week7_handoff_files/SCRUM-110_handoff.md)
+
+| Phạm vi | Kết quả giai đoạn B | Bằng chứng |
+|---|---|---|
+| T01–T16 | 16/16 PASS | usertests -q trả ALL TESTS PASSED và HOST_OK. forktest và fdprobe launch closed đạt. [Regression](week7_handoff_files/week7_final_regression.txt) |
+| T09 | PASS, Physical OOM theo bằng chứng đã lưu | 12/12 lượt CONTROL/QUOTA/WATCHDOG trên bản chuẩn. Bằng chứng đã lưu của SCRUM-104 và giai đoạn A đều đạt 12/12 lượt Physical OOM, mỗi ca M01–M04 đạt 3/3. Bộ xác minh được chạy lại trên cả hai bộ transcript. [Regression và đối chiếu](week7_handoff_files/week7_final_regression.txt) |
+| T12 | PASS trong phạm vi soft quota | F3 6/6, đỉnh 5 tick trong ngưỡng 40 tick. Ma trận CPU 45/45 lượt hợp lệ, đỉnh 3.006.169, 2/45 lượt và 2/559 mẫu vượt D15. Giai đoạn A có một lượt vượt, đỉnh 3.005.869. Mốc 3.000.000 là tham chiếu D15. [Trace CPU](week7_handoff_files/week7_final_regression.txt) |
+| Soak | 3/3 vòng PASS cùng boot | Sau mỗi vòng, RAM trống 133.251.072 byte, 3 slot tiến trình dùng và 61 slot trống, proc_count=3, pages_used=14, 7/7 slot container trống, HOST_OK. [Soak](week7_handoff_files/week7_soak_test.txt) |
+
+### Phạm vi snapshot của SCRUM-110
+
+Raw logs/handoff SCRUM-110 ghi snapshot `880c215`. Snapshot đó khác mã nguồn kernel và user hiện tại ở `fecee36` (bao gồm các thay đổi được nhập từ nhánh SCRUM-99/100). Vì vậy kết quả 16/16 và soak 3/3 ở trên chỉ áp dụng cho `880c215`; không dùng chúng để khẳng định full regression trên snapshot cuối tuần 7. Bản hiện tại có build/QEMU smoke SCRUM-109 và benchmark SCRUM-111 riêng.
