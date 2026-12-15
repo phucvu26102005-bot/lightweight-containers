@@ -64,3 +64,7 @@ SCRUM-103 không được thêm theo chỉ đạo mới nhất của người d�
 | `week3-final`, `week4-final`, `week5-integrated` | Chưa có | Chưa có |
 
 Các tag tuần 3/4/5 nêu trong acceptance SCRUM-103 không được tạo trong phạm vi này theo chỉ đạo không thêm SCRUM-103. Đề xuất tag release riêng cho SCRUM-107 là `week6-integrated`, trỏ tới commit handoff/review cuối trên nhánh `feat/scrum-107-integration`. Nhánh đã được push và xác nhận bằng `git ls-remote`; tag chưa tạo hoặc đẩy. Hash tip cuối được nêu trong báo cáo hoàn tất để người dùng xác nhận trước thao tác tag theo acceptance.
+
+## Cập nhật sau SCRUM-104
+
+Các trạng thái T09 và ma trận được ghi ở trên phản ánh thời điểm bàn giao SCRUM-107, trước khi hoàn tất trace allocator. SCRUM-104 sau đó xác minh physical OOM 4/4 ca, 12/12 lượt; xem [bàn giao SCRUM-104](SCRUM-104_handoff.md) và [ma trận tích hợp cập nhật](../integration_test_matrix.md#9-cập-nhật-t09-tuần-6--scrum-104). Vì vậy các ghi chú T09 ở mục 4.2 và thống kê ma trận ở trên là lịch sử, không phải trạng thái kiểm thử hiện hành.

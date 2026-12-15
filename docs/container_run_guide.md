@@ -187,10 +187,10 @@ cat: cannot open /outside.txt
 
 ## 7. Giới Hạn Hệ Thống & Xử Lý Sự Cố
 
-1. **Giới hạn 7 container:** Kernel xv6 chỉ hỗ trợ 8 slot container (slot 0 là host, 1..7 cho container) và **chưa có syscall `cont_destroy`**. Khi tạo đủ 7 container, lệnh tiếp theo sẽ báo lỗi an toàn:
+1. **Giới hạn 7 container:** Kernel xv6 hỗ trợ 8 slot container (slot 0 là host, 1..7 cho container). `container-run` tự gọi `cont_destroy()` sau khi container rỗng, trừ khi dùng `-k`; có thể hủy slot rỗng bằng `-d <id>`. Nếu cả 7 slot đều đang được giữ hoặc chưa thể hủy, lệnh tạo tiếp theo báo lỗi an toàn:
    ```text
    container-run: cannot create container: no free slots available or not host
    ```
-   Để reset lại 7 slot, cần reboot lại máy ảo QEMU.
+   Chỉ cần reboot nếu container còn tiến trình hoặc tài nguyên được hạch toán khiến `cont_destroy()` bị từ chối.
 2. **Kế thừa container (`-i`):** Khi tiến trình đầu tiên trong container (PID 1) kết thúc, PID namespace của container đó sẽ tự động đóng lại theo thiết kế bảo mật. Lúc này, gọi `container-run -i <id>` sẽ bị kernel từ chối `cont_enter`. Cờ `-i` chỉ áp dụng khi container đang có tiến trình nền hoạt động.
 3. **Hiện tượng QEMU không nhận phím (DEFECT-01):** Nếu gặp hiện tượng console không nhận ký tự, hãy khởi động lại QEMU bằng lệnh `make clean && make fs.img && make qemu`.

@@ -32,7 +32,7 @@
 | T06 | Ngăn chặn fork bomb có giới hạn | PASS | [SCRUM-103 T06](week5_handoff_files/SCRUM-103_T06.log) |
 | T07 | Cấp phát RAM dưới giới hạn | PASS | [SCRUM-103 T07](week5_handoff_files/SCRUM-103_T07.log) |
 | T08 | Từ chối cấp phát RAM vượt giới hạn | PASS | [SCRUM-103 T08](week5_handoff_files/SCRUM-103_T08.log) |
-| T09 | Thu hồi bộ nhớ và rollback | PARTIAL · quota PASS, PHYSICAL OOM INCONCLUSIVE | [SCRUM-103 T09](week5_handoff_files/SCRUM-103_T09.log); [hồi quy SCRUM-100](week5_handoff_files/SCRUM-100_integration_regression.txt) |
+| T09 | Thu hồi bộ nhớ và rollback | SCRUM-103: PARTIAL; SCRUM-104 xác minh PHYSICAL PASS (4/4 ca, 12/12 lượt) | [SCRUM-103 T09](week5_handoff_files/SCRUM-103_T09.log); [SCRUM-104](week6_handoff_files/SCRUM-104_handoff.md); [trace và transcript](week6_handoff_files/T09_physical_oom_validation.txt) |
 | T10 | Giới hạn thời gian CPU | PASS | [SCRUM-103 T10](week5_handoff_files/SCRUM-103_T10.log) |
 | T11 | Làm mới quota CPU theo chu kỳ | PASS | [SCRUM-103 T11](week5_handoff_files/SCRUM-103_T11.log) |
 | T12 | An toàn CPU trên nhiều hart | PASS chức năng trong workload; soft quota vượt mốc 3.000.000 ở 3-worker/2-quota (3.002.520) | [SCRUM-103 overshoot matrix](week5_handoff_files/SCRUM-103_T12_cpu_overshoot.log), [runner](week5_handoff_files/SCRUM-103_T12_runner.log) |
@@ -68,7 +68,7 @@ Bằng chứng chạy lại SCRUM-103 dùng commit `bbf45f0fafda30835a989f450ec0
 - Bộ nhớ trở về 0 sau khi container kết thúc.
 - Kết quả: 0 failures.
 
-SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG của M01–M04. PHYSICAL giữ trạng thái INCONCLUSIVE vì thiếu dấu vết trực tiếp từ allocator. T09 vẫn PARTIAL cho đến khi có bằng chứng physical OOM theo D16; không tính kết quả quota hoặc suy luận từ RAM thấp là bằng chứng OOM.
+SCRUM-100 chạy lại `memquotatest` và các pha CONTROL, QUOTA, WATCHDOG của M01–M04. Ở thời điểm đó PHYSICAL còn INCONCLUSIVE vì thiếu dấu vết trực tiếp từ allocator. SCRUM-104 sau đó ghi nhận `kalloc() == 0` từ đúng worker và call path, giải mã stack của build tương ứng, cùng rollback và cleanup trong 12/12 lượt độc lập. Vì vậy T09 hiện PASS trong phạm vi bốn trường hợp M01–M04 đã chạy; các biến thể OOM khác vẫn chưa được kiểm thử riêng. Xem [bàn giao SCRUM-104](week6_handoff_files/SCRUM-104_handoff.md).
 
 ### T10–T12 – Giới hạn CPU
 
@@ -144,7 +144,7 @@ HOST_OK
 - Có thể vượt ngân sách CPU trên nhiều hart.
 - Tiến trình giữ inode sleeplock có thể bị throttle khi hết allowance. Ngưỡng 40 tick của F3 áp dụng cho các workload đã chạy.
 - T15 lifecycle destroy/reuse đã triển khai và kiểm thử; xem log SCRUM98.
-- Physical OOM của M01–M04 còn thiếu bằng chứng allocator theo D16.
+- Tại thời điểm SCRUM-103, physical OOM của M01–M04 còn thiếu bằng chứng allocator; SCRUM-104 sau đó xác minh 12/12 lượt. Các biến thể OOM khác chưa có kiểm thử riêng.
 - `container-run` có tạo, dọn tự động, giữ bằng `-k`, hủy bằng `-d`, và liệt kê slot trống bằng `-l`; S1–S10 được ghi trong bằng chứng SCRUM98.
 
 ## 6. Kết quả container-run tuần 4 và số liệu tuần 4
@@ -173,7 +173,10 @@ SCRUM-100 giữ trạng thái PARTIAL. Xem [báo cáo bàn giao](week5_handoff_f
 
 Worker tiến triển trong mọi lượt hợp lệ, `cputest` đạt 10/10 cửa sổ, và host phản hồi sau mỗi phiên. Các bài `cputest`, `cpusafetytest`, `cpuisotest`, `cpulocktest`, `multi_ctest`, `forktest` và `usertests -q` đều đạt trong đợt xác minh T12. Mốc 3.000.000 là tham chiếu D15. Cận cứng lý thuyết vẫn chưa được xác minh. [Bàn giao tuần 6](week6_handoff_files/SCRUM-105_handoff.md)
 
-## 9. Hồi quy cuối và ổn định tài nguyên tuần 7 — SCRUM-110 giai đoạn B
+## 9. Cập nhật T09 tuần 6 — SCRUM-104
+
+SCRUM-104 hoàn tất bằng chứng physical OOM còn thiếu của SCRUM-103. Bốn ca M01–M04 đạt 3/3 lượt mỗi ca trên QEMU 3 hart, 128 MiB. Mỗi lượt ghi nhận một lần `kalloc() == 0` trong worker đích, đường gọi được đối chiếu bằng stack trace của đúng build, và kiểm tra rollback/reap cùng khả năng tiếp tục của shell. Kết luận này thay thế trạng thái INCONCLUSIVE lịch sử của SCRUM-103; harness gốc vẫn in nhãn INCONCLUSIVE do không tiêu thụ trace chẩn đoán. Xem [handoff](week6_handoff_files/SCRUM-104_handoff.md) và [bằng chứng đầy đủ](week6_handoff_files/T09_physical_oom_validation.txt).
+## 10. Hồi quy cuối và ổn định tài nguyên tuần 7 — SCRUM-110 giai đoạn B
 
 Snapshot 880c2158084dfae3f1f1048dc4f46c961f37f5cc trên nhánh scrum-99-100 đã được SCRUM-109 chấp thuận theo xác nhận của đồng đội do người yêu cầu chuyển tiếp. Kernel và user programs được build từ bản xuất git archive. Guest chạy QEMU 3 hart, RAM 128 MiB, ảnh đĩa thử riêng. [Bàn giao SCRUM-110](week7_handoff_files/SCRUM-110_handoff.md)
 
@@ -183,3 +186,7 @@ Snapshot 880c2158084dfae3f1f1048dc4f46c961f37f5cc trên nhánh scrum-99-100 đã
 | T09 | PASS, Physical OOM theo bằng chứng đã lưu | 12/12 lượt CONTROL/QUOTA/WATCHDOG trên bản chuẩn. Bằng chứng đã lưu của SCRUM-104 và giai đoạn A đều đạt 12/12 lượt Physical OOM, mỗi ca M01–M04 đạt 3/3. Bộ xác minh được chạy lại trên cả hai bộ transcript. [Regression và đối chiếu](week7_handoff_files/week7_final_regression.txt) |
 | T12 | PASS trong phạm vi soft quota | F3 6/6, đỉnh 5 tick trong ngưỡng 40 tick. Ma trận CPU 45/45 lượt hợp lệ, đỉnh 3.006.169, 2/45 lượt và 2/559 mẫu vượt D15. Giai đoạn A có một lượt vượt, đỉnh 3.005.869. Mốc 3.000.000 là tham chiếu D15. [Trace CPU](week7_handoff_files/week7_final_regression.txt) |
 | Soak | 3/3 vòng PASS cùng boot | Sau mỗi vòng, RAM trống 133.251.072 byte, 3 slot tiến trình dùng và 61 slot trống, proc_count=3, pages_used=14, 7/7 slot container trống, HOST_OK. [Soak](week7_handoff_files/week7_soak_test.txt) |
+
+### Phạm vi snapshot của SCRUM-110
+
+Raw logs/handoff SCRUM-110 ghi snapshot `880c215`. Snapshot đó khác mã nguồn kernel và user hiện tại ở `fecee36` (bao gồm các thay đổi được nhập từ nhánh SCRUM-99/100). Vì vậy kết quả 16/16 và soak 3/3 ở trên chỉ áp dụng cho `880c215`; không dùng chúng để khẳng định full regression trên snapshot cuối tuần 7. Bản hiện tại có build/QEMU smoke SCRUM-109 và benchmark SCRUM-111 riêng.
